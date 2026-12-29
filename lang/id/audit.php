@@ -1,0 +1,40 @@
+<?php
+
+return [
+
+    'events' => [
+        'auth.login_succeeded' => 'Berhasil masuk',
+        'auth.login_failed' => 'Gagal masuk',
+        'auth.login_throttled' => 'Percobaan masuk dibatasi',
+        'auth.logged_out' => 'Keluar',
+        'auth.password_reset' => 'Kata sandi diganti',
+        'auth.email_verified' => 'Email diverifikasi',
+        'auth.sessions_revoked' => 'Sesi diakhiri',
+        'two_factor.enabled' => 'Verifikasi dua langkah diaktifkan',
+        'two_factor.disabled' => 'Verifikasi dua langkah dimatikan',
+        'two_factor.failed' => 'Kode verifikasi salah',
+        'two_factor.recovery_code_used' => 'Kode pemulihan dipakai',
+        'two_factor.recovery_codes_regenerated' => 'Kode pemulihan baru dibuat',
+        'account.locked' => 'Akun dikunci',
+        'account.unlocked' => 'Kunci akun dibuka',
+        'platform_role.granted' => 'Peran platform diberikan',
+        'membership.created' => 'Keanggotaan dibuat',
+        'membership.suspended' => 'Keanggotaan ditangguhkan',
+        'membership.reactivated' => 'Keanggotaan diaktifkan kembali',
+        'membership.roles_changed' => 'Peran anggota diubah',
+        'company.selected' => 'Perusahaan dipilih',
+        'company.switched' => 'Berpindah perusahaan',
+        'company.access_refused' => 'Akses ke perusahaan ditolak',
+        'break_glass.requested' => 'Akses darurat diminta',
+        'break_glass.approved' => 'Akses darurat disetujui',
+        'break_glass.rejected' => 'Akses darurat ditolak',
+        'break_glass.started' => 'Akses darurat dimulai',
+        'break_glass.viewed' => 'Data dibaca melalui akses darurat',
+        'break_glass.refused' => 'Percobaan akses darurat ditolak',
+        'break_glass.ended' => 'Akses darurat diakhiri',
+        'break_glass.revoked' => 'Akses darurat dicabut',
+        'break_glass.expired' => 'Akses darurat habis waktunya',
+        'break_glass.reviewed' => 'Akses darurat ditinjau',
+    ],
+
+];

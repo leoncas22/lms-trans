@@ -163,7 +163,7 @@ Create `C:\xampp\apache\conf\extra\lms.conf`, and add `Include conf/extra/lms.co
     </FilesMatch>
 
     Header always set X-Content-Type-Options "nosniff"
-    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    # The application sends Referrer-Policy itself. A value here would weaken the password reset page.
     Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
     # Enable after HTTPS has proved stable:
     # Header always set Strict-Transport-Security "max-age=31536000"
@@ -280,6 +280,8 @@ MAIL_FROM_ADDRESS=
 MAIL_FROM_NAME="${APP_NAME}"
 ```
 
+- Never set `MAIL_MAILER=log` on the server. Password reset links would be readable in the log file.
+- Create the first super admin on the server with `php artisan platform:create-super-admin`. It asks for the password without showing it.
 - Use the database name, account and port from the infrastructure team. These values stay on the server.
 - Generate `APP_KEY` once with `php artisan key:generate --show`, and store a copy in the password manager. Never generate a new key during a release.
 - **Always cache the configuration in production.** With PHP as an Apache module, several threads share one process, and reading `.env` during requests is not thread-safe. A cached configuration avoids this.
@@ -450,6 +452,7 @@ $schedulerSettings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -
 Register-ScheduledTask -TaskName "LMS Scheduler" -Action $scheduler -Trigger $trigger -Principal $principal -Settings $schedulerSettings
 ```
 
+- Without the worker, no password reset, verification or break-glass email is sent. Without the scheduler, the end of expired break-glass access is recorded late, although the access itself stops on time.
 - `IgnoreNew` keeps exactly one worker running. For more capacity, register a second task under another name.
 - Test after a reboot that both tasks start without anyone signing in.
 - Keep `DB_QUEUE_RETRY_AFTER` at 90 or more, and every job under 60 seconds.

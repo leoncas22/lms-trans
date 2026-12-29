@@ -60,11 +60,13 @@ A failure of any of these is a release blocker.
 | AUT-5 | Sign-in, reset and invitation messages do not reveal whether an account exists. |
 | AUT-6 | The session identifier changes at sign-in, and the session is destroyed at sign-out. |
 | AUT-7 | Sessions end after 120 idle minutes, or 30 for super admins. |
-| AUT-8 | Account, membership, role and company status are loaded on every request, so a change takes effect at once. A password change or account lock ends all other sessions. |
+| AUT-8 | Account, membership, role and company status are loaded on every request, so a change takes effect at once. A password change or account lock ends all other sessions. A locked account is refused by the user provider itself, so no route can miss the check. |
 | AUT-9 | Sensitive actions need recent password confirmation: role change, two-factor change, break-glass request and start. |
 | AUT-11 | Email and password are changed only by their owner. The new email must be confirmed, and the old address is informed. |
 | AUT-12 | An invitation for an existing account is accepted only after signing in to that account. |
 | AUT-10 | The first super admin is created with an interactive console command. No default account or password is ever seeded in production. |
+
+"Remember me" is not offered, because it would skip the second factor. Rejected two-factor and recovery codes are never kept in the session.
 
 The breach check sends the first five characters of the password's SHA-1 hash to an external service. If the server has no internet access, use a local list of common passwords instead.
 
@@ -133,10 +135,11 @@ Rules and life cycle are in [ROLES-AND-PERMISSIONS.md, section 6](ROLES-AND-PERM
 | `Strict-Transport-Security` | `max-age=31536000`, after HTTPS is confirmed stable |
 | `Content-Security-Policy` | `default-src 'self'; img-src 'self' data:; frame-src` approved video hosts`; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'` |
 | `X-Content-Type-Options` | `nosniff` |
-| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin`, and `no-referrer` on the password reset page, whose address contains the token |
+| `Cache-Control` | `no-store, private` for signed-in pages |
 | `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` |
 
-Laravel middleware sends the content policy so that it can include a nonce for Vite. Livewire and Alpine normally need `unsafe-eval`; set `csp_safe` to `true` in `config/livewire.php` so that the policy stays strict. Start in report-only mode and enforce it before launch.
+Laravel middleware sends the content policy so that it can include a nonce for Vite. Livewire and Alpine normally need `unsafe-eval`; set `csp_safe` to `true` in `config/livewire.php` so that the policy stays strict. The policy is enforced already, except while Vite's development server runs. `Strict-Transport-Security` is set by Apache.
 
 ## 7. Integrity of training records
 

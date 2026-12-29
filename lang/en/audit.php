@@ -1,0 +1,40 @@
+<?php
+
+return [
+
+    'events' => [
+        'auth.login_succeeded' => 'Signed in',
+        'auth.login_failed' => 'Sign-in failed',
+        'auth.login_throttled' => 'Sign-in attempts limited',
+        'auth.logged_out' => 'Signed out',
+        'auth.password_reset' => 'Password changed',
+        'auth.email_verified' => 'Email verified',
+        'auth.sessions_revoked' => 'Sessions ended',
+        'two_factor.enabled' => 'Two-factor verification turned on',
+        'two_factor.disabled' => 'Two-factor verification turned off',
+        'two_factor.failed' => 'Wrong verification code',
+        'two_factor.recovery_code_used' => 'Recovery code used',
+        'two_factor.recovery_codes_regenerated' => 'New recovery codes created',
+        'account.locked' => 'Account locked',
+        'account.unlocked' => 'Account unlocked',
+        'platform_role.granted' => 'Platform role granted',
+        'membership.created' => 'Membership created',
+        'membership.suspended' => 'Membership suspended',
+        'membership.reactivated' => 'Membership reactivated',
+        'membership.roles_changed' => 'Member roles changed',
+        'company.selected' => 'Company selected',
+        'company.switched' => 'Company switched',
+        'company.access_refused' => 'Access to a company refused',
+        'break_glass.requested' => 'Break-glass access requested',
+        'break_glass.approved' => 'Break-glass access approved',
+        'break_glass.rejected' => 'Break-glass access rejected',
+        'break_glass.started' => 'Break-glass access started',
+        'break_glass.viewed' => 'Data read through break-glass access',
+        'break_glass.refused' => 'Break-glass attempt refused',
+        'break_glass.ended' => 'Break-glass access ended',
+        'break_glass.revoked' => 'Break-glass access revoked',
+        'break_glass.expired' => 'Break-glass access expired',
+        'break_glass.reviewed' => 'Break-glass access reviewed',
+    ],
+
+];

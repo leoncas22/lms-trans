@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\User;
+
 return [
 
     /*
@@ -61,8 +63,8 @@ return [
 
     'providers' => [
         'users' => [
-            'driver' => 'eloquent',
-            'model' => env('AUTH_MODEL', App\Models\User::class),
+            'driver' => 'active-eloquent',
+            'model' => env('AUTH_MODEL', User::class),
         ],
 
         // 'users' => [
@@ -110,6 +112,20 @@ return [
     |
     */
 
-    'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
+    'password_timeout' => (int) env('AUTH_PASSWORD_TIMEOUT', 900),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Minimum Duration of Failed Attempts
+    |--------------------------------------------------------------------------
+    |
+    | Checking a real password takes longer than finding out that an account
+    | does not exist. Failed sign-ins and reset requests are stretched to this
+    | duration, in microseconds, so response times do not reveal accounts. It
+    | must be longer than one password check on the server.
+    |
+    */
+
+    'timebox_duration' => (int) env('AUTH_TIMEBOX_MICROSECONDS', 800000),
 
 ];

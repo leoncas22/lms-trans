@@ -93,7 +93,7 @@ Tenant records refer to the membership rather than the user.
 | Option | Assessment |
 | --- | --- |
 | Session only | A form in an old tab would be saved into the company selected later in another tab |
-| Address only | No explicit selection, which the owner requires |
+| Address only | No explicit selection for people with several companies, which the owner requires |
 | **Both must agree** | Chosen. Safe with several tabs, and links in emails still work after confirmation |
 | Subdomains | Wildcard DNS and certificates, without better isolation |
 
@@ -130,7 +130,7 @@ app/
   Actions/<Module>/            one class per business operation, method handle()
   Enums/                       PlatformRole, CompanyRole, EnrollmentStatus, ...
   Http/Controllers/<Module>/   thin controllers
-  Http/Middleware/             EnsureAccountIsActive, SetCompanyContext, SetLocale, ...
+  Http/Middleware/             SetCompanyContext, EnterBreakGlass, EnsureSuperAdmin, SetLocale, ...
   Http/Requests/<Module>/      validation
   Jobs/<Module>/
   Livewire/<Module>/           interactive components
@@ -174,7 +174,7 @@ sequenceDiagram
     participant A as Action
     participant D as Database
     U->>M: POST /c/{company}/admin/assignments
-    M->>M: Authenticate, check account and company are active
+    M->>M: Authenticate (locked accounts are refused), check two-factor
     M->>M: Verify company, membership and roles
     M->>M: Set company context and language
     M->>C: Bind route models inside the company scope
@@ -199,7 +199,7 @@ Five layers protect company data. Each must hold even when another has a bug.
 
 1. Read the raw `{company}` value from the route.
 2. Load the signed-in user's **active** membership for it, with the company and roles. Without one, answer 404.
-3. Compare it with the membership selected in the session. If they differ, show the switch confirmation instead of the page.
+3. Compare it with the membership selected in the session. If they differ, show the switch confirmation (status 409) instead of the page. Someone with one usable membership and no selection enters it directly.
 4. Fill the context.
 
 The middleware must run after authentication and **before** route model binding. Otherwise a bound model is loaded with no scope:
@@ -218,12 +218,14 @@ Livewire sends updates to its own address, where the page's middleware does not 
 
 ```php
 Livewire::addPersistentMiddleware([
-    EnsureAccountIsActive::class,
+    EnsureEmailIsVerified::class,
+    EnsureSuperAdmin::class,
     EnsureTwoFactorIsEnrolled::class,
     SetCompanyContext::class,
-    SetLocale::class,
 ]);
 ```
+
+`SetLocale` and the idle limit for super admins are in the `web` group, which Livewire's address also uses. Account status is checked by `ActiveUserProvider` whenever the user is loaded, so it needs no middleware.
 
 Consequences to respect:
 
@@ -333,7 +335,7 @@ Publishing locks the course, checks that the version has at least one required l
 
 | Schedule (UTC unless stated) | Work |
 | --- | --- |
-| Every minute | Submit expired quiz attempts |
+| Every minute | Record expired break-glass access (`break-glass:record-expired`); later also submit expired quiz attempts |
 | Every 15 minutes | Start reminders for companies where it has become 07:00 local time |
 | Daily 00:30 | Export the previous day's audit entries to separate storage |
 | Daily 01:00 | Enroll people who joined target groups |

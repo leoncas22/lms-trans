@@ -118,6 +118,13 @@ return [
             'replace_placeholders' => true,
         ],
 
+        // Emails of MAIL_MAILER=log, for development only. They contain working links, so they stay out of the main log.
+        'mail' => [
+            'driver' => 'single',
+            'path' => storage_path('logs/mail.log'),
+            'level' => 'debug',
+        ],
+
         'null' => [
             'driver' => 'monolog',
             'handler' => NullHandler::class,

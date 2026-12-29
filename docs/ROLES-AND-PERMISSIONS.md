@@ -54,7 +54,7 @@ Invitations include `EMPLOYEE` by default. An external trainer or an HR administ
 
 ## 3. Selecting and switching company
 
-1. After sign-in, the person selects a company. The last one used is listed first, but it is never entered automatically.
+1. After sign-in, a person with one usable membership enters that company directly. A person with several selects one. The last one used is listed first, but it is never entered automatically.
 2. Selection is a POST action. It loads the membership again and checks that the account, membership and company are active, that the membership has a role, and that two-factor sign-in is set up if a role requires it.
 3. On success, the session identifier is renewed, the active membership is stored in the session and an audit entry is written.
 4. Company pages have the address `/c/{company}/...`. The address must match the active company in the session. If it does not, the person is asked to confirm the switch, and nothing is loaded or changed.
@@ -156,11 +156,12 @@ Break-glass access is the only way for a super admin to see private company data
 | --- | --- |
 | Default | No access |
 | Reason | Category (support request, security incident, legal obligation, data repair investigation), written explanation, and optional ticket reference |
-| Scope | One company and only the selected areas: people, catalog, training, competency, certificates, audit |
+| Scope | One company and only the selected areas: people, catalog, training, competency, certificates, audit. People and audit exist now; each module adds its own |
 | Level | Read-only. Version 1 has no write level |
 | Duration | 60 minutes at most. No extension; a new request is needed |
 | Confirmation | Password and two-factor code when requesting and when starting |
 | Visibility | Company admins are notified when access is requested, starts and ends |
+| Repeated emergencies | Refused while the same person's previous emergency in that company has not been reviewed |
 
 ### Approval
 
@@ -259,8 +260,9 @@ final class CourseVersionPolicy
 
 | Prefix | Access |
 | --- | --- |
-| `/account` | Signed in; no company needed |
+| `/account` | Signed in with a verified email and a recently confirmed password; no company needed |
 | `/companies` | Company selection and switching |
+| `/c/{company}`, `/c/{company}/members/{member}` | Any active member; own membership only, unless `COMPANY_ADMIN` |
 | `/c/{company}/admin` | `COMPANY_ADMIN` or `TRAINER`, with policies deciding each action |
 | `/c/{company}/learn` | `EMPLOYEE` |
 | `/platform` | `SUPER_ADMIN` with two-factor sign-in |
@@ -299,4 +301,4 @@ For break-glass access:
 | R3 | Two-factor sign-in is required for `SUPER_ADMIN` and `COMPANY_ADMIN`, and optional for others. |
 | R4 | There is no line manager role. |
 | R5 | A company admin normally approves break-glass access, with the 30-minute incident route as the exception. |
-| R6 | People with one company also confirm it after sign-in, because the approved decision requires explicit selection. |
+| R6 | Withdrawn by decision 11. People with one company enter it directly. |

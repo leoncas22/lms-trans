@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | Updated on 2026-12-29 for decisions 7 and 9 (PHP 8.2, Laravel 12, MariaDB 10.11.20) |
 | Last updated | 2026-12-29 |
-| Current phase | Phase 0: decisions made. The security updates, documents, local databases and test safeguards are in `main`. The Phase 1 packages are installed on `feature/phase-1-foundation`. No module has been started |
+| Current phase | Phase 1A, authentication and identity, is built and committed on `feature/phase-1-foundation`, and tested by the owner on 2026-12-29. It is not merged into `main` |
 | Related | [Decision log](DECISION-LOG.md) |
 
 The phases are in dependency order. They carry no dates, because the team and its availability are not yet known.
@@ -189,7 +189,7 @@ Reviewed on 2026-12-29, and reviewed again the same day for decision 7. **The th
 | Security history | 3 advisories: two-factor weakness (2022), sign-in timing (fixed in 1.44.0), rate limit bypass through database collation (fixed in 1.45.0) |
 | Alternatives | Writing it ourselves; the Laravel starter kits, which suit new projects |
 | Reasons for | Sign-in code is easy to get subtly wrong. Fortify has no screens of its own, so the design system still applies |
-| Reasons for care | Also installs passkey, QR code and one-time password libraries. Its routes are active as soon as it is installed, so `AppServiceProvider` calls `Fortify::ignoreRoutes()` until authentication is built. Registration and passkeys stay switched off after that |
+| Reasons for care | Also installs passkey, QR code and one-time password libraries. Its routes are active as soon as it is installed, so `AppServiceProvider` calls `Fortify::ignoreRoutes()` for good, and `routes/web/auth.php` lists the addresses in use. Compare it with Fortify's route file at each update. Registration and passkeys stay switched off |
 
 ### `@fontsource-variable/ibm-plex-sans`
 
@@ -278,6 +278,23 @@ No package is proposed for roles and permissions, tenancy, translations, audit l
 - A job for company A cannot read company B.
 - An update or delete of an audit entry is refused by the database.
 - Every page works in both languages.
+
+#### Phase 1A: Authentication and identity
+
+| Part | State |
+| --- | --- |
+| Sign-in, sign-out, password reset, email verification, password confirmation, rate limits, session list | Built |
+| Two-factor sign-in with recovery codes; required for super admins and company admins | Built |
+| Companies, memberships, membership roles, platform roles, audit log with triggers | Built and migrated on both local databases |
+| `CompanyContext`, selection, switching, real Livewire updates | Built |
+| Break-glass access (BGA-1 to BGA-5), for the people and audit areas | Built, brought forward from Phase 2 |
+| Member list with suspend and reactivate; account lock and unlock | Built |
+| Console command for the first super admin; `database/setup/create-super-admin.cmd` runs it | Built |
+| Both languages, design tokens, base components, error pages | Built |
+| Departments, positions, job middleware for the company context | Open, rest of Phase 1 |
+| Table check for engine, collation and `company_id` on every table, continuous integration | Open |
+| Changing name, email or password while signed in | Open |
+| Creating companies, invitations, editing roles, a company's own audit page | Phase 2. The actions for memberships and roles exist without screens |
 
 ### Phase 2: Companies and people
 

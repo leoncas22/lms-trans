@@ -1,0 +1,1 @@
+<x-ui.badge :tone="match ($member->status) { \App\Enums\MembershipStatus::Active => 'success', \App\Enums\MembershipStatus::Suspended => 'warning', \App\Enums\MembershipStatus::Ended => 'neutral' }">{{ $member->status->label() }}</x-ui.badge>

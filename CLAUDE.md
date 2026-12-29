@@ -8,7 +8,7 @@ Laravel Boost's generated rules are imported below. Where the two differ, this f
 
 ## Current state
 
-The architecture decisions of 2026-12-29 are approved. No LMS module, migration or model exists yet: the code is the Laravel skeleton.
+The architecture decisions of 2026-12-29 are approved. Phase 1A, authentication and identity, is built on `feature/phase-1-foundation` and not merged into `main`. No learning module exists yet.
 
 | | Approved | Installed now |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ The architecture decisions of 2026-12-29 are approved. No LMS module, migration 
 
 **Do not upgrade to PHP 8.3 or later or to Laravel 13, and do not add anything that needs them.** The production server provides XAMPP with PHP 8.2 and decides what is compatible. Security support ends on 31 December 2026 for PHP 8.2 and on 24 February 2027 for Laravel 12. This is a known, accepted risk, and not a reason to start an upgrade.
 
-The Phase 1 packages are installed: Livewire, Fortify and IBM Plex Sans. Fortify's routes are switched off in `AppServiceProvider` until the owner approves the authentication work. Other packages are not approved. The local databases exist and hold only Laravel's default tables. Do not go beyond that until the owner says so. Check [docs/IMPLEMENTATION-ROADMAP.md](docs/IMPLEMENTATION-ROADMAP.md) for the current phase, and do not build ahead of it.
+The Phase 1 packages are installed: Livewire, Fortify and IBM Plex Sans. Fortify's own routes stay switched off in `AppServiceProvider`; the addresses in use are in `routes/web/auth.php`. Registration and passkeys stay off. Other packages are not approved. Both local databases have the Phase 1A tables. Do not go beyond Phase 1A until the owner says so. Check [docs/IMPLEMENTATION-ROADMAP.md](docs/IMPLEMENTATION-ROADMAP.md) for the current phase, and do not build ahead of it.
 
 ## Read before you work
 

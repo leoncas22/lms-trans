@@ -14,6 +14,8 @@ Decisions approved by the project owner. Newest entries go at the end. Do not re
 | [8](#decision-8-database-baseline-follows-production) | Database baseline follows production | Approved; version set by decision 9 | 2026-12-29 |
 | [9](#decision-9-mariadb-101120-is-the-database-baseline) | MariaDB 10.11.20 is the database baseline | Approved | 2026-12-29 |
 | [10](#decision-10-utc-inside-asiajakarta-for-display) | UTC inside, Asia/Jakarta for display | Approved | 2026-12-29 |
+| [11](#decision-11-a-single-company-is-entered-automatically) | A single company is entered automatically | Approved | 2026-12-29 |
+| [12](#decision-12-choices-made-while-building-phase-1a) | Choices made while building Phase 1A | Made by the developer, for the owner to confirm | 2026-12-29 |
 
 ## Decision 1: Runtime and framework
 
@@ -193,3 +195,27 @@ Decisions approved by the project owner. Newest entries go at the end. Do not re
 - The database server runs in the time zone of Windows. Its own clock functions are therefore not used for stored values.
 
 **Replaces:** the proposal to set the time zone on the database connection.
+
+## Decision 11: A single company is entered automatically
+
+**Decision:** a person with exactly one usable membership goes straight into that company after sign-in. A person with several still selects one, and every switch is checked again.
+
+**Rationale:** a choice with one option adds a step without adding safety. The membership is verified on every request either way.
+
+**Implications:** the company in the address must still match the membership, and the automatic selection is audited like any other.
+
+**Replaces:** the part of decision 2 that required explicit selection in every case, and assumption R6 in the roles document.
+
+## Decision 12: Choices made while building Phase 1A
+
+The Phase 1A request left these points open. Each uses the safest ordinary option and can be changed.
+
+| Choice | Reason |
+| --- | --- |
+| Roles are PHP enums with a `CHECK` constraint, and there is no `roles` table | Follows decision 2. A table would suggest that roles can be edited |
+| No "remember me" | It would sign people in again without their second factor |
+| Fortify's own route file stays off | It adds registration, passkeys and addresses that return two-factor secrets. The routes in use are listed in `routes/web/auth.php` |
+| Changing the authenticator device keeps the old one active until the new one is confirmed | Otherwise an interrupted change leaves the account without a second factor |
+| Break-glass areas are people and audit log for now | The other areas have no data yet |
+| A super admin cannot start a second emergency for a company while their previous one there is unreviewed | Otherwise emergencies could follow each other and never need approval |
+| A locked account is treated as unknown by the user provider | It takes effect on the next request everywhere, and sign-in does not reveal it |

@@ -374,7 +374,10 @@ The global identity. It has **no** company, role, department or position.
 | department_id?, position_id? | composite FKs | |
 | hired_on? | date | Starts onboarding |
 | joined_at | dateTime | |
-| ended_at? | dateTime | |
+| suspended_at?, ended_at? | dateTime | |
+| expires_at? | dateTime | Access stops at this moment without a job |
+
+`department_id`, `position_id` and `hired_on` are added with the departments and positions tables.
 
 Indexes: unique `(company_id, id)`, `(user_id, status)`, `(company_id, status)`, `(company_id, department_id)`, `(company_id, position_id)`.
 Someone who returns to a company gets the same membership again, so their history stays together.
@@ -420,12 +423,13 @@ A platform table that is not scoped. Company admins read their own company's row
 | reason | text | At least 20 characters |
 | reference? | string | Ticket number |
 | scopes | JSON | `PEOPLE`, `CATALOG`, `TRAINING`, `COMPETENCY`, `CERTIFICATES`, `AUDIT` |
+| duration_minutes | small integer | At most 60, or 30 for an emergency |
 | access_level | string(30) | Always `READ_ONLY` in version 1 |
 | is_emergency | boolean | Started without approval |
 | requested_at | dateTime | |
 | decided_by?, decided_at?, decision? | FK users, dateTime, string | `APPROVED` or `REJECTED`; must differ from `requested_by` |
 | started_at?, expires_at? | dateTime | Set at the start; never extended |
-| ended_at?, ended_by?, end_reason? | dateTime, FK users, string | `FINISHED`, `REVOKED` |
+| ended_at?, ended_by?, end_reason? | dateTime, FK users, string | `FINISHED`, `REVOKED`, `EXPIRED` |
 | reviewed_by?, reviewed_at?, review_note? | FK users, dateTime, text | Required after an emergency |
 
 The state is calculated from these columns, so an expired grant stops working even if no job runs. Index `(company_id, requested_at)` and `(requested_by, expires_at)`.
