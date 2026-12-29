@@ -1,0 +1,154 @@
+# Decision Log
+
+Decisions approved by the project owner. Newest entries go at the end. Do not rewrite an entry when a decision changes: add a new one that supersedes it.
+
+| # | Decision | Status | Approved |
+| --- | --- | --- | --- |
+| [1](#decision-1-runtime-and-framework) | Runtime and framework | **Superseded by decision 7**; never executed | 2026-12-29 |
+| [2](#decision-2-multi-company-users) | Multi-company users | Approved with changes | 2026-12-29 |
+| [3](#decision-3-database-standard) | MariaDB 11.4 LTS and isolated testing | Version **superseded by decision 8**; separate test database still applies | 2026-12-29 |
+| [4](#decision-4-package-approval) | Package approval process | Approved; packages reviewed again for decision 7, await approval | 2026-12-29 |
+| [5](#decision-5-super-admin-access) | Break-glass access for super admins | Approved | 2026-12-29 |
+| [6](#decision-6-language) | Indonesian first, English second | Approved with changes | 2026-12-29 |
+| [7](#decision-7-keep-php-82-and-laravel-12) | Keep PHP 8.2 and Laravel 12 on XAMPP | Approved | 2026-12-29 |
+| [8](#decision-8-database-baseline-follows-production) | Database baseline follows production | Approved; production version not yet known | 2026-12-29 |
+
+## Decision 1: Runtime and framework
+
+> Superseded by [decision 7](#decision-7-keep-php-82-and-laravel-12). Kept as history. Do not act on it.
+
+**Decision:** PHP 8.4, Laravel 13, MariaDB 11.4 LTS, Apache on Windows, Blade, Livewire, Alpine.js, Tailwind CSS and Vite.
+
+**Rationale**
+
+- PHP 8.2 receives no security fixes after 31 December 2026, and Laravel 12 none after 24 February 2027.
+- PHP 8.4 is supported until 31 December 2028 and Laravel 13 until 17 March 2028.
+- The application is still a skeleton, so this is the cheapest moment to upgrade.
+- Livewire gives interactive screens without a separate frontend application.
+
+**Implications**
+
+- The upgrade needed separate approval to run. The plan has since been withdrawn.
+- Once Symfony 8 components are locked, the project can no longer be installed on PHP 8.2 or 8.3.
+- Alpine.js comes with Livewire. Installing it again would load it twice.
+- Livewire sends its updates to one shared endpoint, so tenant and account checks must be registered to run there too. See [architecture, section 4](ARCHITECTURE.md#4-tenant-isolation).
+
+**Replaces:** the PHP 8.2 and Laravel 12 target in the first Phase 0 request.
+
+## Decision 2: Multi-company users
+
+**Decision:** one global identity, any number of company memberships, and one or more roles for each membership. Platform roles are separate. The active company is selected explicitly, and authorization is checked again when switching.
+
+**Rationale**
+
+- People can work for, or train in, several companies. Separate accounts would split their identity.
+- Adding memberships after launch would change nearly every table.
+
+**Implications**
+
+- `users` has no company or role. Company records refer to a **membership**, so the database itself prevents linking a person to a company they do not belong to.
+- Company addresses contain the company, and it must match the selected one. This protects people with several tabs open.
+- Company admins control the membership, not the identity. They cannot change a person's email or password.
+- Roles stay as enums checked by policies. A permission package is not needed for three fixed company roles.
+
+**Alternatives rejected:** one company for each user (too rigid); a general permission package (more moving parts than the fixed roles need).
+
+**Replaces:** assumption A1 in the first PRD draft.
+
+## Decision 3: Database standard
+
+> The version is superseded by [decision 8](#decision-8-database-baseline-follows-production). The separate test database and the block on destructive commands still apply.
+
+**Decision:** MariaDB 11.4 LTS for development, integration tests and production, with a separate `lms_laravel_test` database for tests.
+
+**Rationale**
+
+- One version everywhere avoids faults that appear only in production.
+- Community support for 11.4 runs until May 2029.
+- Tests currently use the same database as development, which a destructive test could erase.
+
+**Implications**
+
+- XAMPP ships MariaDB 10.11, in its PHP 8.4 package as well. Version 11.4 needs its own installation next to it, with its own port, service and data folder.
+- Destructive database commands are blocked everywhere except the test database. See [database design, section 2](DATABASE-ERD.md#2-environments-and-test-isolation).
+- MySQL is no longer a supported target.
+
+## Decision 4: Package approval
+
+**Decision:** no package is installed until its purpose, version, compatibility, maintenance, licence and security history have been reviewed and the owner approves it.
+
+**Rationale:** each package adds code that runs with the application's full rights and must be maintained.
+
+**Implications**
+
+- The review is in the [roadmap](IMPLEMENTATION-ROADMAP.md#5-package-review).
+- Existing packages are updated only as far as an advisory requires, unless a planned upgrade covers them.
+- `composer audit` must be clean before Phase 1 starts.
+
+## Decision 5: Super admin access
+
+**Decision:** super admins manage the platform and have no default access to company data. Break-glass access needs a reason, is read-only, limited in scope and time, approved where required, fully audited, and ends automatically.
+
+**Rationale**
+
+- Customers must be able to trust that nobody reads their data unnoticed.
+- One stolen platform account must not expose every company.
+
+**Implications**
+
+- Break-glass pages are separate from company pages and do not use Livewire.
+- Company admins see who had access, when and why, and can revoke it.
+- The database refuses changes to audit entries. Someone with full control of the server can still bypass this, so copies are exported off the server each day.
+- An account with a platform role cannot hold a company role.
+
+## Decision 6: Language
+
+**Decision:** Indonesian (`id`) is the default interface language and English (`en`) the alternative, using Laravel localization from the start.
+
+**Rationale:** the main users read Indonesian. Adding translation later means touching every screen.
+
+**Implications**
+
+- All interface text is in `lang/id` and `lang/en`. A test fails when a key is missing in either language.
+- Each person can choose a language. Without a choice, the company's default applies, and then Indonesian.
+- Course content and other company data are stored as written and are not translated.
+- Layouts must be checked in both languages.
+
+**Replaces:** assumption A10 in the first PRD draft.
+
+## Decision 7: Keep PHP 8.2 and Laravel 12
+
+**Decision:** PHP 8.2, Laravel 12, Apache through XAMPP, Blade, Livewire, Alpine.js, Tailwind CSS and Vite. PHP 8.3 or later, Laravel 13, and any package that needs them are not allowed.
+
+**Rationale**
+
+- The production server is already determined and provides XAMPP with PHP 8.2.
+- Working on the production server matters more than using the newest major version.
+
+**Implications**
+
+- All dependencies must support both PHP 8.2 and Laravel 12.
+- XAMPP is not replaced. The deployment guide now describes the LMS as a site inside the existing XAMPP.
+- **PHP 8.2 receives no community security fixes after 31 December 2026, and Laravel 12 none after 24 February 2027.** Vulnerabilities found later stay open unless the runtime changes. Mitigations are in [security, section 11](SECURITY.md#11-dependencies-and-supply-chain). They reduce the risk and do not remove it.
+- A later runtime change needs an assessment, the infrastructure team's approval and a compatibility check on production. See the [roadmap, section 4](IMPLEMENTATION-ROADMAP.md#4-runtime-lifecycle-and-future-compatibility).
+- Alpine.js still comes with Livewire, and Livewire's shared update endpoint still needs the tenant and account checks.
+
+**Replaces:** decision 1.
+
+## Decision 8: Database baseline follows production
+
+**Decision:** development, tests and production use one database baseline, set by the version on the production server. The separate test database `lms_laravel_test` stays mandatory.
+
+**Rationale**
+
+- The production version has not been read yet, and the local XAMPP version proves nothing about it.
+- One baseline avoids faults that appear only in production.
+
+**Implications**
+
+- The baseline is **open** until someone reads the version on the production server. The read-only check is in [database design, section 1](DATABASE-ERD.md#1-database-baseline).
+- Until then, migrations may use only features that work on every version listed there. No LMS migration runs before the baseline is recorded.
+- No separate MariaDB is installed, and no existing database installation is changed, without approval.
+- If production runs MySQL instead of MariaDB, the connection and the audit triggers are reviewed again.
+
+**Replaces:** the version in decision 3, and its statement that MySQL is not a target.
