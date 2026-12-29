@@ -3,7 +3,7 @@
 namespace App\Policies;
 
 use App\Enums\BreakGlassState;
-use App\Enums\CompanyRole;
+use App\Enums\CompanyPermission;
 use App\Models\BreakGlassGrant;
 use App\Models\User;
 use App\Queries\Organization\ActiveCompanyAdmins;
@@ -70,9 +70,7 @@ final class BreakGlassGrantPolicy
 
     private function actsForCompany(User $user, int $companyId): bool
     {
-        return $this->context->isWritable()
-            && $this->context->covers($user, $companyId)
-            && $this->context->hasRole(CompanyRole::CompanyAdmin);
+        return $this->context->allows($user, $companyId, CompanyPermission::DecideBreakGlass);
     }
 
     /** Someone from another company must not learn that the request exists. */

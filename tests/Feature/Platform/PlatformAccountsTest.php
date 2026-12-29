@@ -26,7 +26,8 @@ class PlatformAccountsTest extends TestCase
         $admin = $this->superAdmin();
         $this->actingAs($admin);
 
-        $component = Livewire::test(AccountStatus::class)->set('email', $user->email)->call('find')->assertSee($user->name)->call('lock')->assertHasNoErrors();
+        $component = Livewire::test(AccountStatus::class)->set('email', $user->email)->call('find')->assertSee($user->name)
+            ->call('review')->set('reason', 'Reported as stolen.')->set('acknowledged', true)->call('proceed')->call('lock')->assertHasNoErrors();
         $this->assertSame(UserStatus::Locked, $user->fresh()->status);
         $this->assertDatabaseMissing('sessions', ['user_id' => $user->id]);
         $this->assertDatabaseHas('audit_logs', ['event' => AuditEvent::AccountLocked->value, 'actor_id' => $admin->id, 'subject_id' => $user->id]);

@@ -2,9 +2,13 @@
 
 namespace Tests\Feature\Localization;
 
+use App\Actions\Organization\SyncMembershipRoles;
 use App\Enums\AuditEvent;
 use App\Enums\CompanyRole;
 use App\Models\Company;
+use App\Models\Department;
+use App\Models\Invitation;
+use App\Models\Position;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Arr;
@@ -111,6 +115,17 @@ class InterfaceLanguageTest extends TestCase
     {
         $admin = $this->member($this->company(), CompanyRole::cases());
         $superAdmin = $this->superAdmin();
+        $company = $admin->company;
+        $colleague = $this->member($company);
+        $department = Department::factory()->for($company)->create();
+        $position = Position::factory()->for($company)->archived()->create();
+        foreach (['open-token' => null, 'expired-token' => 'expired', 'revoked-token' => 'revoked'] as $token => $state) {
+            $invitation = Invitation::factory()->for($company)->withRoles(CompanyRole::Employee)->withToken($token);
+            ($state === null ? $invitation : $invitation->{$state}())->create();
+        }
+        $this->enterContext($admin);
+        app(SyncMembershipRoles::class)->handle($colleague, [CompanyRole::Trainer], $admin->user);
+        $this->app->forgetScopedInstances();
 
         foreach (['id', 'en'] as $locale) {
             $this->app['auth']->forgetGuards();
@@ -121,16 +136,35 @@ class InterfaceLanguageTest extends TestCase
             }
             $this->assertTranslated(route('password.reset', ['token' => 'x', 'email' => 'alex@example.com']));
 
+            $companyPages = [
+                route('company.members.show', [$company, $colleague]), route('company.members.edit', [$company, $colleague]), route('company.members.roles.edit', [$company, $colleague]),
+                route('company.invitations.index', $company), route('company.invitations.create', $company),
+                route('company.departments.index', $company), route('company.departments.create', $company), route('company.departments.edit', [$company, $department]),
+                route('company.positions.index', $company), route('company.positions.create', $company), route('company.positions.edit', [$company, $position]),
+                route('company.audit.index', $company), route('company.audit.index', [$company, 'q' => 'nothing-like-this']),
+            ];
+            foreach (['open-token', 'expired-token', 'revoked-token', 'unknown-token'] as $token) {
+                $this->get(route('invitations.open', $token));
+                $this->assertTranslated(route('invitation.show'));
+            }
+
             $admin->user->forceFill(['locale' => $locale])->save();
             $superAdmin->forceFill(['locale' => $locale])->save();
             $this->workIn($admin)->confirmPassword();
-            foreach ([route('account.security'), route('companies.index'), route('company.home', $admin->company), route('company.members.index', $admin->company), route('company.members.show', [$admin->company, $admin]), route('company.break-glass.index', $admin->company), route('password.confirm')] as $url) {
+            foreach ([route('account.security'), route('account.profile'), route('companies.index'), route('invitation.show'), ...$companyPages, route('company.home', $admin->company), route('company.members.index', $admin->company), route('company.members.show', [$admin->company, $admin]), route('company.break-glass.index', $admin->company), route('password.confirm')] as $url) {
                 $this->assertTranslated($url);
             }
 
             $this->actingAs($superAdmin);
             foreach (['platform.home', 'platform.accounts', 'platform.break-glass.index', 'platform.break-glass.create'] as $route) {
                 $this->assertTranslated(route($route));
+            }
+            foreach (['platform.companies.index', 'platform.companies.create'] as $route) {
+                $this->assertTranslated(route($route));
+            }
+            $this->confirmPassword();
+            foreach (['platform.companies.show', 'platform.companies.edit', 'platform.companies.administrators.index'] as $route) {
+                $this->assertTranslated(route($route, $company));
             }
         }
     }
@@ -139,6 +173,6 @@ class InterfaceLanguageTest extends TestCase
     {
         $text = strip_tags(preg_replace('#<(script|style)\b.*?</\1>#s', '', $this->get($url)->assertOk()->getContent()));
 
-        $this->assertDoesNotMatchRegularExpression('/\b(auth|passwords|validation|account|companies|platform|common|errors|audit|mail)\.[a-z_]+(\.[a-z_]+)*\b/', $text, $url);
+        $this->assertDoesNotMatchRegularExpression('/(?<!\/)\b(auth|passwords|validation|account|companies|platform|common|errors|audit|mail|invitations)\.[a-z_]+(\.[a-z_]+)*\b/', $text, $url);
     }
 }

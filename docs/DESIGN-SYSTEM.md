@@ -153,7 +153,7 @@ Use them as utilities such as `bg-surface`, `text-ink-muted` and `rounded-card`.
 | Width | Behaviour |
 | --- | --- |
 | Below 768 px | Single column, sidebar becomes a drawer, tables become cards or scroll inside their own container |
-| 768 to 1023 px | Collapsed icon sidebar with tooltips and accessible names |
+| 768 to 1023 px | Single column with the same drawer as on phones |
 | 1024 px and above | Sidebar of 256 px, content up to 1280 px wide |
 
 Check each screen at 375, 768, 1024 and 1440 px.
@@ -182,8 +182,8 @@ Break-glass pages have their own simple layout without the company menu. A perma
 
 | Role | Sidebar items |
 | --- | --- |
-| Super admin | Overview, Companies, Break-glass access, Platform audit |
-| Company admin | Dashboard, People, Courses, Library, Assignments, Competencies, Onboarding, Certificates, Reports, Settings |
+| Super admin | Overview, Companies, Account status, Break-glass access. Later: Platform audit |
+| Company admin | Now: Home, Members, Invitations, Departments, Positions, Audit log, Break-glass access. Later: Courses, Library, Assignments, Competencies, Onboarding, Certificates, Reports, Settings |
 | Trainer | Dashboard, My courses, Library, Learners, Reports |
 | Employee | Home, My training, My competencies, Certificates |
 

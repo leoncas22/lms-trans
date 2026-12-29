@@ -38,6 +38,46 @@ return [
         'last_active' => 'Active :time',
         'revoke' => 'Sign out all other devices',
         'revoked' => 'All other devices have been signed out.',
+        'end_one' => 'Sign out',
+        'end_one_label' => 'Sign out :device, :ip',
+        'ended' => 'The device has been signed out.',
+    ],
+
+    'navigation' => [
+        'profile' => 'Profile',
+        'security' => 'Security',
+    ],
+
+    'profile' => [
+        'title' => 'My profile',
+        'intro' => 'These details belong to your account and apply in every company.',
+        'name_title' => 'Name',
+        'name' => 'Full name',
+        'updated' => 'Your name has been saved.',
+    ],
+
+    'email' => [
+        'title' => 'Email address',
+        'current' => 'Current address: :email',
+        'new' => 'New email address',
+        'password' => 'Your password',
+        'submit' => 'Send confirmation link',
+        'intro' => 'The new address counts once you open the link sent to it. Until then, sign in with the old one.',
+        'pending' => 'Waiting for confirmation of :email.',
+        'cancel' => 'Cancel change',
+        'requested' => 'If :email can be used, a confirmation link is sent to it. The link is valid for 60 minutes.',
+        'cancelled' => 'The email change has been cancelled.',
+        'changed' => 'Your email address has been changed. Other devices have been signed out.',
+        'not_usable' => 'This link cannot be used. Request a new one.',
+        'same' => 'This is already your email address.',
+    ],
+
+    'password' => [
+        'title' => 'Password',
+        'intro' => 'After the change, all other devices are signed out.',
+        'current' => 'Current password',
+        'submit' => 'Change password',
+        'changed' => 'Your password has been changed. Other devices have been signed out.',
     ],
 
 ];

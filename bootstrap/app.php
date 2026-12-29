@@ -44,6 +44,6 @@ return Application::configure(basePath: dirname(__DIR__))
         }
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        // A rejected code must not stay in the session. Laravel already leaves out passwords.
-        $exceptions->dontFlash(['code', 'recovery_code']);
+        // A rejected code must not stay in the session. Laravel leaves out passwords by their usual names.
+        $exceptions->dontFlash(['code', 'recovery_code', 'email_password', 'new_password', 'new_password_confirmation']);
     })->create();

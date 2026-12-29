@@ -219,3 +219,43 @@ The Phase 1A request left these points open. Each uses the safest ordinary optio
 | Break-glass areas are people and audit log for now | The other areas have no data yet |
 | A super admin cannot start a second emergency for a company while their previous one there is unreviewed | Otherwise emergencies could follow each other and never need approval |
 | A locked account is treated as unknown by the user provider | It takes effect on the next request everywhere, and sign-in does not reveal it |
+
+## Decision 13: Choices made while building Phase 1B
+
+The Phase 1B request left these points open. Each can be changed.
+
+| Choice | Reason |
+| --- | --- |
+| Only a super admin suspends, reactivates or appoints company administrators. A company admin manages everyone else | Follows the owner's rule that only a super admin gives or takes the administrator role |
+| An administrator without another role becomes an employee when the role is revoked | An active member always has a role. Removing access altogether is a separate step |
+| Invitations are valid for 1, 3 or 7 days, and one address has one open invitation per company | Short enough to limit a lost email |
+| A former member who is invited again keeps their history and gets only the invited roles | Old rights do not come back unnoticed |
+| An invitation does not reactivate a suspended member | Otherwise an invitation could undo a suspension |
+| An employee number that was given to someone else meanwhile is left empty at acceptance | The person can still join, and the admin corrects it |
+| Departments and positions are archived, never deleted. A department with members or active positions cannot be archived | Keeps history and prevents accidental loss |
+| Changing email or password signs out the person's other devices | The usual reason for a change is doubt about the old one |
+| Company logos are redrawn as PNG and need PHP's GD extension | An uploaded file is never served as received |
+
+## Decision 14: A super admin may lock the last administrator of a company
+
+**Decision:** `SUPER_ADMIN` may lock any other account, including that of a company's last active `COMPANY_ADMIN`. The owner approved this on 2026-12-29. Containing a possibly stolen account comes before keeping a company administered.
+
+**Safeguards**
+
+- A reason is required, and so are two confirmations. The warning names every company in which the person is the last active administrator, including suspended and archived ones.
+- The list is worked out again under the company locks. If it is no longer the confirmed one, nothing is locked and the super admin is asked again.
+- Sessions, password reset links and remembered sign-ins end at once. Memberships, roles and data stay.
+- The account is never unlocked automatically. Unlocking ends its sessions once more, in case a sign-in was still running during the lock.
+- Affected companies are marked as needing an administrator. A super admin invites a replacement without the locked person and without seeing other members.
+
+**Choices made while building it**
+
+| Choice | Reason |
+| --- | --- |
+| The platform audit entry holds the reason and all affected companies. Each company gets its own entry without either | The full list would reveal where else the person works, and a free text can too |
+| The notice goes to the company's contact address, never to an address of the locked account | No active administrator is left to receive it |
+| Without another contact address no notice is sent. The page says so before the lock, and the audit entry records it | A super admin must then contact the company another way |
+| A lock is classified `EMERGENCY` when it affects a company, and `STANDARD` otherwise | Makes the exceptional case easy to find |
+| Suspending the last administrator or taking the role away is still refused | Decision 14 is about stolen accounts, and locking covers that case |
+
+**Replaces:** nothing. It limits the rule that a company keeps an active administrator to suspension and role changes.

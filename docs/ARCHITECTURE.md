@@ -135,12 +135,12 @@ app/
   Jobs/<Module>/
   Livewire/<Module>/           interactive components
   Models/                      all Eloquent models
-  Models/Concerns/             BelongsToCompany, HasPublicId
+  Models/Concerns/             BelongsToCompany, HasPublicId, IsCatalogRecord
   Models/Scopes/               CompanyScope
   Notifications/<Module>/
   Policies/                    one for each protected model
   Queries/<Module>/            report and complex read queries
-  Support/Tenancy/             CompanyContext, MissingCompanyContext
+  Support/Tenancy/             CompanyContext, CompanyLock, MissingCompanyContext
 lang/id/, lang/en/              interface text
 resources/views/components/    design system components
 resources/views/<module>/
@@ -190,6 +190,10 @@ An action takes plain validated data and the acting user. It does not read the r
 ## 4. Tenant isolation
 
 Five layers protect company data. Each must hold even when another has a bug.
+
+Actions that change members, administrators, invitations, departments or positions lock the company row through `CompanyLock` **before** they read what they check. Two administrators who remove each other at the same moment are handled one after the other, and the second is refused.
+
+The order of locks is always companies by number, then the record, then accounts by number. `ChangeAccountStatus` follows it too: it locks every company of the person first, then works out again which of them would lose their last administrator. The super admin confirmed a list of companies, and `AffectedCompaniesChanged` stops the lock when that list is no longer right. Under the company lock, use plain reads for other rows. `FOR UPDATE` on a search that may find nothing also locks the gap in the index, and that holds up other companies and can cause deadlocks. `tests/Feature/Concurrency` checks this with two real connections.
 
 ### Layer 1: Company context
 

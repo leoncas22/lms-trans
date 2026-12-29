@@ -14,5 +14,13 @@ return [
     'page_expired' => 'This page has expired. Reload it?',
     'main_navigation' => 'Main navigation',
     'account' => 'Account',
+    'all' => 'All',
+    'apply' => 'Apply',
+    'clear' => 'Clear filters',
+    'no_results_hint' => 'Change the search or clear the filters.',
+    'save' => 'Save',
+    'menu' => 'Menu',
+    'close' => 'Close',
+    'choose_none' => 'None selected',
 
 ];

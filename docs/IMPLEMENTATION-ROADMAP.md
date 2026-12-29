@@ -291,14 +291,30 @@ No package is proposed for roles and permissions, tenancy, translations, audit l
 | Member list with suspend and reactivate; account lock and unlock | Built |
 | Console command for the first super admin; `database/setup/create-super-admin.cmd` runs it | Built |
 | Both languages, design tokens, base components, error pages | Built |
-| Departments, positions, job middleware for the company context | Open, rest of Phase 1 |
+| Job middleware for the company context | Open, rest of Phase 1 |
 | Table check for engine, collation and `company_id` on every table, continuous integration | Open |
-| Changing name, email or password while signed in | Open |
-| Creating companies, invitations, editing roles, a company's own audit page | Phase 2. The actions for memberships and roles exist without screens |
+
+#### Phase 1B: Companies and user administration
+
+Brings most of Phase 2 forward. Committed locally on `feature/phase-1-foundation`. Migrated on both local databases on 2026-12-29.
+
+| Part | State |
+| --- | --- |
+| Companies: list, search, create, edit, logo, suspend, archive, history | Built |
+| Administrators: invite, suspend, reactivate, revoke, history | Built |
+| Members: search, filters, employment details, roles, history | Built |
+| Invitations with new and existing accounts | Built. Emails go to the local log until a mail server is set |
+| Departments and positions with archiving | Built |
+| Own name, email and password; ending single sessions | Built |
+| Company audit log with filters and details | Built |
+| Ending a membership from a screen (ORG-6) | Open. Suspending has the same effect on access |
+| Tests with two connections for simultaneous changes | Built |
+| Emergency lock of a last administrator, with reason, warning, notice and recovery (Decision 14) | Built. No migration |
+| CSV import (ORG-7), platform audit page | Open |
 
 ### Phase 2: Companies and people
 
-**Delivers:** ORG-1 to ORG-8, ORG-11 and ORG-12, BGA-1 to BGA-5, audit log screens.
+**Delivers:** ORG-1 to ORG-8, ORG-11 and ORG-12, BGA-1 to BGA-5, audit log screens. Phase 1B built most of this. What is left is listed there.
 
 **Exit:** a super admin creates a company, and its first admin accepts the invitation and invites others, including someone who already belongs to another company. The last admin cannot be removed. Ending a membership leaves the others working. All break-glass tests in the roles document pass.
 

@@ -17,8 +17,8 @@ final class SecurityHeaders
         $response->headers->add([
             'X-Content-Type-Options' => 'nosniff',
             'X-Frame-Options' => 'SAMEORIGIN',
-            // The address of the reset page contains the token.
-            'Referrer-Policy' => $request->routeIs('password.reset') ? 'no-referrer' : 'strict-origin-when-cross-origin',
+            // The addresses of the reset page and of an invitation contain the token.
+            'Referrer-Policy' => $request->routeIs('password.reset', 'invitations.open') ? 'no-referrer' : 'strict-origin-when-cross-origin',
             'Permissions-Policy' => 'camera=(), microphone=(), geolocation=()',
         ]);
 

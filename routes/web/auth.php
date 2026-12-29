@@ -1,8 +1,13 @@
 <?php
 
+use App\Http\Controllers\Account\EmailChangeController;
+use App\Http\Controllers\Account\InvitationAcceptanceController;
 use App\Http\Controllers\Account\LanguageController;
+use App\Http\Controllers\Account\PasswordController;
+use App\Http\Controllers\Account\ProfileController;
 use App\Http\Controllers\Account\RecoveryCodeChallengeController;
 use App\Http\Middleware\EnsureChallengedAccountIsActive;
+use App\Http\Middleware\EnsureTwoFactorIsEnrolled;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
 use Laravel\Fortify\Http\Controllers\ConfirmablePasswordController;
@@ -20,6 +25,14 @@ use Laravel\Fortify\Http\Controllers\VerifyEmailController;
 
 Route::post('/language', LanguageController::class)->name('language.update');
 Route::view('/session-expired', 'auth.session-expired')->name('session.expired');
+
+// The address with the token is opened once and leaves at once. The page itself has an address without it.
+Route::middleware('throttle:invitation-links')->group(function () {
+    Route::get('/invitations/{token}', [InvitationAcceptanceController::class, 'open'])->name('invitations.open');
+    Route::get('/invitation', [InvitationAcceptanceController::class, 'show'])->name('invitation.show');
+    Route::post('/invitation/accept', [InvitationAcceptanceController::class, 'accept'])->middleware('auth')->name('invitation.accept');
+    Route::post('/invitation/register', [InvitationAcceptanceController::class, 'register'])->name('invitation.register');
+});
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
@@ -46,6 +59,15 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/user/confirm-password', [ConfirmablePasswordController::class, 'show'])->name('password.confirm');
     Route::post('/user/confirm-password', [ConfirmablePasswordController::class, 'store'])->middleware('throttle:sensitive')->name('password.confirm.store');
+
+    Route::middleware(['verified', EnsureTwoFactorIsEnrolled::class])->group(function () {
+        Route::get('/account/profile', [ProfileController::class, 'edit'])->name('account.profile');
+        Route::put('/account/profile', [ProfileController::class, 'update'])->name('account.profile.update');
+        Route::post('/account/email', [EmailChangeController::class, 'store'])->middleware('throttle:sensitive')->name('account.email.store');
+        Route::delete('/account/email', [EmailChangeController::class, 'destroy'])->name('account.email.destroy');
+        Route::get('/account/email/{hash}', [EmailChangeController::class, 'confirm'])->middleware(['signed', 'throttle:sensitive'])->name('account.email.confirm');
+        Route::put('/account/password', PasswordController::class)->middleware('throttle:sensitive')->name('account.password.update');
+    });
 
     Route::view('/account/security', 'account.security')->middleware(['verified', 'password.confirm'])->name('account.security');
 });

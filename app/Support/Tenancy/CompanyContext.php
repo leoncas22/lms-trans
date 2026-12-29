@@ -3,6 +3,7 @@
 namespace App\Support\Tenancy;
 
 use App\Enums\BreakGlassArea;
+use App\Enums\CompanyPermission;
 use App\Enums\CompanyRole;
 use App\Models\BreakGlassGrant;
 use App\Models\Company;
@@ -91,5 +92,17 @@ final class CompanyContext
     public function hasRole(CompanyRole ...$roles): bool
     {
         return $this->membership?->hasRole(...$roles) ?? false;
+    }
+
+    /** A permission of the person's own membership. A break-glass grant never counts here. */
+    public function allows(User $user, int $companyId, CompanyPermission $permission): bool
+    {
+        return $this->isWritable() && $this->covers($user, $companyId) && $this->membership->allows($permission);
+    }
+
+    /** The same question about the company of the current page, for lists and new records. */
+    public function permits(User $user, CompanyPermission $permission): bool
+    {
+        return ! $this->isEmpty() && $this->allows($user, $this->idOrFail(), $permission);
     }
 }

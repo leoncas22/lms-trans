@@ -2,7 +2,7 @@
 
 @php
     $timezone = app(\App\Support\Tenancy\CompanyContext::class)->company()?->timezone ?? config('app.display_timezone');
-    $format = app()->isLocale('en') ? str_replace('HH.mm', 'HH:mm', $format) : $format;
+    $format = app()->isLocale('en') ? str_replace(['HH.mm', '.ss'], ['HH:mm', ':ss'], $format) : $format;
 @endphp
 
 @if ($value)

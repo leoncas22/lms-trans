@@ -1,0 +1,1 @@
+<x-ui.select name="valid_days" :selected="7" :label="__('invitations.fields.valid_days')" :options="collect([1, 3, 7])->mapWithKeys(fn ($days) => [$days => trans_choice('invitations.days', $days)])" />

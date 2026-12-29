@@ -24,4 +24,13 @@ final class RevokeSessions
             return $ended;
         });
     }
+
+    public function one(User $user, #[\SensitiveParameter] string $sessionId): void
+    {
+        DB::transaction(function () use ($user, $sessionId) {
+            $ended = DB::table(config('session.table'))->where('user_id', $user->id)->where('id', $sessionId)->delete();
+
+            $this->audit->record(AuditEvent::SessionsRevoked, $user, subject: $user, changes: ['ended' => $ended]);
+        });
+    }
 }

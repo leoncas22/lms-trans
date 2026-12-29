@@ -16,6 +16,7 @@ return [
         'password' => 'Password',
         'new_password' => 'New password',
         'password_confirmation' => 'Repeat the new password',
+        'repeat_password' => 'Repeat password',
         'password_hint' => 'At least 12 characters. A few words you remember easily are safer than one complicated word.',
         'code' => '6-digit code',
         'recovery_code' => 'Recovery code',

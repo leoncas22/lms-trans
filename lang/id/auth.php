@@ -16,6 +16,7 @@ return [
         'password' => 'Kata sandi',
         'new_password' => 'Kata sandi baru',
         'password_confirmation' => 'Ulangi kata sandi baru',
+        'repeat_password' => 'Ulangi kata sandi',
         'password_hint' => 'Paling sedikit 12 karakter. Beberapa kata yang mudah Anda ingat lebih aman daripada satu kata yang rumit.',
         'code' => 'Kode 6 angka',
         'recovery_code' => 'Kode pemulihan',

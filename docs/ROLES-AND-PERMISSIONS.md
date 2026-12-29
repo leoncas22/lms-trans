@@ -79,10 +79,11 @@ An address for a company where the person has no active membership returns 404.
 
 | Action | COMPANY_ADMIN | TRAINER | EMPLOYEE |
 | --- | --- | --- | --- |
-| Edit company settings | Yes | – | – |
+| Edit company name, code, contact details and logo | –, super admin only | – | – |
 | Manage departments and positions | Yes | – | – |
 | Invite people, edit or end memberships | Yes | – | – |
-| Add or remove a member's roles | Yes | – | – |
+| Add or remove `TRAINER` and `EMPLOYEE` | Yes, never own roles | – | – |
+| Add or remove `COMPANY_ADMIN`, suspend or reactivate an administrator | –, super admin only | – | – |
 | View members | Yes | Course | – |
 | View the company audit log, including break-glass access | Yes | – | – |
 | Approve or revoke a break-glass request for the company | Yes | – | – |
@@ -138,8 +139,10 @@ Edit own name, email, password, two-factor settings and language; list own compa
 
 | Action | SUPER_ADMIN |
 | --- | --- |
-| Create, suspend or reactivate a company | Yes |
-| Invite a company's first admin | Yes, never to an account with a platform role |
+| Create, edit, suspend, reactivate or archive a company | Yes |
+| Lock an account, including a company's last active administrator | Yes, with a reason and two confirmations. Not their own account |
+| Invite, suspend, reactivate or revoke a company's administrators | Yes. An account with a platform role cannot accept |
+| See the names and addresses of a company's administrators | Yes. Other members need break-glass access |
 | View platform totals: companies, users, storage, job health | Yes, without personal data |
 | Request, use and end own break-glass access | Yes |
 | Approve another super admin's request | Yes, never own |
@@ -218,6 +221,8 @@ enum CompanyRole: string
 }
 ```
 
+`CompanyRole::permissions()` lists what each role allows as `CompanyPermission` cases. Policies ask `CompanyContext::permits()`, and the member page shows the same list. `CompanyRole::assignableByCompany()` holds the roles a company admin may give.
+
 ### Policy pattern
 
 `CompanyContext` holds the verified membership and roles of the current request.
@@ -254,7 +259,7 @@ final class CourseVersionPolicy
 - Every Livewire action authorizes again. Mounting a component is not authorization for its actions.
 - Return 404 for another company's record, and 403 for a record in the active company that the roles may not use.
 - List queries apply the same limits as the policies.
-- The last active company admin cannot be removed. The action locks the company row while it checks.
+- The last active company admin cannot be suspended or lose the role. The action locks the company row while it checks. Locking the account is the one exception: a super admin may do it in an emergency, after a warning that names the companies ([Decision 14](DECISION-LOG.md#decision-14-a-super-admin-may-lock-the-last-administrator-of-a-company)). `UserPolicy::lock` still refuses one's own account.
 
 ### Route groups
 

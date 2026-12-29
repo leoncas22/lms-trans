@@ -8,7 +8,7 @@ Laravel Boost's generated rules are imported below. Where the two differ, this f
 
 ## Current state
 
-The architecture decisions of 2026-12-29 are approved. Phase 1A, authentication and identity, is built on `feature/phase-1-foundation` and not merged into `main`. No learning module exists yet.
+The architecture decisions of 2026-12-29 are approved. Phase 1A, authentication and identity, and Phase 1B, companies and user administration, are built on `feature/phase-1-foundation` and not merged into `main`. No learning module exists yet.
 
 | | Approved | Installed now |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ The architecture decisions of 2026-12-29 are approved. Phase 1A, authentication 
 
 **Do not upgrade to PHP 8.3 or later or to Laravel 13, and do not add anything that needs them.** The production server provides XAMPP with PHP 8.2 and decides what is compatible. Security support ends on 31 December 2026 for PHP 8.2 and on 24 February 2027 for Laravel 12. This is a known, accepted risk, and not a reason to start an upgrade.
 
-The Phase 1 packages are installed: Livewire, Fortify and IBM Plex Sans. Fortify's own routes stay switched off in `AppServiceProvider`; the addresses in use are in `routes/web/auth.php`. Registration and passkeys stay off. Other packages are not approved. Both local databases have the Phase 1A tables. Do not go beyond Phase 1A until the owner says so. Check [docs/IMPLEMENTATION-ROADMAP.md](docs/IMPLEMENTATION-ROADMAP.md) for the current phase, and do not build ahead of it.
+The Phase 1 packages are installed: Livewire, Fortify and IBM Plex Sans. Fortify's own routes stay switched off in `AppServiceProvider`; the addresses in use are in `routes/web/auth.php`. Registration and passkeys stay off. Other packages are not approved. Both local databases have the Phase 1A and 1B tables. Do not go beyond Phase 1B until the owner says so. Check [docs/IMPLEMENTATION-ROADMAP.md](docs/IMPLEMENTATION-ROADMAP.md) for the current phase, and do not build ahead of it.
 
 ## Read before you work
 
@@ -50,6 +50,8 @@ If code and a document disagree, say so and fix one of them in the same change.
 10. **Roles belong to a membership, not to a user.** Tenant records point to `company_membership_id`. Platform roles are separate.
 11. **Livewire updates skip page middleware** unless it is registered as persistent. Account, company and language checks must be. `Livewire::test()` does not cover this, so test the real update address.
 12. **Tests may only touch `lms_laravel_test`,** with the account `lms_test`. Development uses `lms_laravel`. Never use production credentials outside the server. Never weaken the test database guard, and never run `migrate:fresh`, `migrate:refresh`, `migrate:reset` or `db:wipe` on another database.
+
+13. **A company keeps an active administrator** through suspensions and role changes. Lock the company row with `CompanyLock` before reading. The only exception is a super admin's emergency account lock (Decision 14): it needs a reason and a confirmed list of affected companies, and no company's audit entry or notice may name another company.
 
 ## This repository is public
 

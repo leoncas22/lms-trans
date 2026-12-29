@@ -14,5 +14,13 @@ return [
     'page_expired' => 'Halaman ini sudah kedaluwarsa. Muat ulang halaman?',
     'main_navigation' => 'Navigasi utama',
     'account' => 'Akun',
+    'all' => 'Semua',
+    'apply' => 'Terapkan',
+    'clear' => 'Hapus filter',
+    'no_results_hint' => 'Ubah kata pencarian atau hapus filter.',
+    'save' => 'Simpan',
+    'menu' => 'Menu',
+    'close' => 'Tutup',
+    'choose_none' => 'Tidak dipilih',
 
 ];

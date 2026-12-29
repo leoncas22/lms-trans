@@ -280,7 +280,10 @@ MAIL_FROM_ADDRESS=
 MAIL_FROM_NAME="${APP_NAME}"
 ```
 
-- Never set `MAIL_MAILER=log` on the server. Password reset links would be readable in the log file.
+- Never set `MAIL_MAILER=log` on the server. Password reset and invitation links would be readable in the log file.
+- Set `MAIL_SCHEME=smtps` for port 465. Leave it out for port 587, which switches to TLS by itself. After setting it up, invite an address of your own and check that the email arrives.
+- Company logos need the `gd` extension. Without it, only the logo upload is refused.
+- Apache's access log contains invitation addresses with their token. A token stops working after use, after revocation or after 7 days at most. Limit who can read the logs.
 - Create the first super admin on the server with `php artisan platform:create-super-admin`. It asks for the password without showing it.
 - Use the database name, account and port from the infrastructure team. These values stay on the server.
 - Generate `APP_KEY` once with `php artisan key:generate --show`, and store a copy in the password manager. Never generate a new key during a release.

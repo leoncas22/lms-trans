@@ -208,6 +208,12 @@ To restore:
 
 Backups stay outside the repository. The test database needs no backup, because each run can rebuild it. Production backup and recovery are in the [deployment guide](WINDOWS-SERVER-DEPLOYMENT.md#9-backup-and-recovery).
 
+### Tests with two connections
+
+`tests/Feature/Concurrency` commits rows to `lms_laravel_test`, because a second connection cannot see rows of an open transaction. The guard checks the server in both processes. Everything these tests create has a `race-` address or a `RACE-` code and is removed before and after each test. Audit entries cannot be deleted, so the tests use `TRUNCATE TABLE audit_logs`. This keeps the triggers, and a test checks that they still refuse changes. The production application account has no `DROP` right and cannot do this.
+
+Do not run two test runs at the same time. They share one database.
+
 ### Parallel tests
 
 Parallel tests create further databases with a suffix. They stay switched off until the account rights and the guard are extended deliberately.
@@ -335,11 +341,12 @@ erDiagram
 | --- | --- | --- |
 | name | string | |
 | code | string(20) | Unique, used in certificate numbers |
-| status | string(30) | `ACTIVE`, `SUSPENDED` |
+| status | string(30) | `ACTIVE`, `SUSPENDED`, `ARCHIVED` |
 | timezone | string(64) | IANA name, default `Asia/Jakarta` |
 | locale | string(5) | `id` (default) or `en` |
+| email?, phone?, address? | string(254), string(30), string(500) | Contact details of the company |
 | logo_path? | string | Private disk |
-| suspended_at? | dateTime | |
+| suspended_at?, archived_at? | dateTime | |
 
 #### `users` (P, extends the existing table)
 
@@ -348,7 +355,8 @@ The global identity. It has **no** company, role, department or position.
 | Column | Type | Notes |
 | --- | --- | --- |
 | name, email, password | existing | Email is unique across the platform. Only the person changes these |
-| status | string(30) | `ACTIVE`, `LOCKED`. Locking stops access to every company and is a platform action |
+| pending_email? | string(254) | New address that is not confirmed yet. Sign-in keeps using `email` until then |
+| status | string(30) | `ACTIVE`, `LOCKED`. Locking stops access to every company and is a platform action. Memberships and roles stay unchanged |
 | locale? | string(5) | `id` or `en`. Null follows the company |
 | last_company_id? | FK companies | Only for ordering the company list. Never used for access |
 | last_login_at? | dateTime | |
@@ -372,12 +380,11 @@ The global identity. It has **no** company, role, department or position.
 | display_name? | string | Name used in this company and on its certificates. Null uses the person's own name |
 | employee_number? | string(50) | Unique with `company_id` |
 | department_id?, position_id? | composite FKs | |
+| employment_status? | string(30) | `PERMANENT`, `CONTRACT`, `PROBATION`, `INTERNSHIP`, `EXTERNAL` |
 | hired_on? | date | Starts onboarding |
 | joined_at | dateTime | |
 | suspended_at?, ended_at? | dateTime | |
 | expires_at? | dateTime | Access stops at this moment without a job |
-
-`department_id`, `position_id` and `hired_on` are added with the departments and positions tables.
 
 Indexes: unique `(company_id, id)`, `(user_id, status)`, `(company_id, status)`, `(company_id, department_id)`, `(company_id, position_id)`.
 Someone who returns to a company gets the same membership again, so their history stays together.
@@ -390,13 +397,17 @@ Someone who returns to a company gets the same membership again, so their histor
 
 | Column | Type | Notes |
 | --- | --- | --- |
-| email | string | |
-| display_name? | string | |
+| email | string(254) | Stored in lower case |
+| display_name?, employee_number? | string, string(50) | |
 | department_id?, position_id? | composite FKs | |
 | token_hash | char(64) | Unique. The plain token exists only in the email |
+| valid_days | tiny integer | 1 to 7 |
+| sent_at, sent_count | dateTime, small integer | Sending again replaces the token |
 | expires_at | dateTime | |
-| accepted_at?, revoked_at? | dateTime | |
-| invited_by | FK users | |
+| accepted_at?, revoked_at? | dateTime | Never both, enforced by a `CHECK` |
+| invited_by, accepted_by?, revoked_by? | FK users | |
+
+The state is calculated from these columns. The action locks the company row, so one address has at most one open invitation in a company.
 
 Accepting with an email that already has an account requires signing in to it. The inviting admin is not told whether the account existed.
 
@@ -406,11 +417,13 @@ Accepting with an email that already has an account requires signing in to it. T
 
 #### `departments` (T, P)
 
-`name`, `code?`, `parent_id?` (composite FK to itself), `is_active`. Unique `(company_id, name)`.
+`code` (string 20), `name`, `description?`, `status` (`ACTIVE`, `ARCHIVED`), `archived_at?`. Unique `(company_id, code)` and `(company_id, name)`. There is no hierarchy yet.
 
 #### `positions` (T, P)
 
-`name`, `code?`, `description?`, `is_active`. Unique `(company_id, name)`.
+`code` (string 20), `name`, `description?`, `department_id?` (composite FK), `status` (`ACTIVE`, `ARCHIVED`), `archived_at?`. Unique `(company_id, code)`. Two departments may have a position with the same name.
+
+Departments and positions are archived and never deleted. Foreign keys refuse the deletion of one that is in use.
 
 #### `break_glass_grants` (P)
 
@@ -735,7 +748,7 @@ The database cannot express these, so actions enforce them in a transaction and 
 - An active membership has at least one role.
 - A person with a platform role has no membership, and the reverse.
 - A trainer assigned to a course has the `TRAINER` or `COMPANY_ADMIN` role, and a learner has the `EMPLOYEE` role.
-- The last active company admin cannot be removed.
+- The last active company admin cannot be suspended or lose the role. Locking the account is allowed (Decision 14).
 
 ## 8. Migration order
 

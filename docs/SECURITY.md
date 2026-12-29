@@ -53,7 +53,7 @@ A failure of any of these is a release blocker.
 
 | ID | Requirement |
 | --- | --- |
-| AUT-1 | Accounts are created by invitation only. Invitation tokens are random, stored as hashes, single use and valid for 7 days. |
+| AUT-1 | Accounts are created by invitation only. Invitation tokens are random, stored as hashes, single use and valid for 7 days at most. Sending again replaces the token. |
 | AUT-2 | Passwords have at least 12 characters, are checked against known breaches, and are hashed with bcrypt at 12 rounds or more. No forced periodic change. |
 | AUT-3 | Two-factor sign-in with an authenticator app is required for super admins and for anyone who is `COMPANY_ADMIN` in at least one company. Recovery codes are shown once and stored encrypted. |
 | AUT-4 | Sign-in is limited to 5 attempts a minute for each email and IP address pair, with a wider limit for each IP address. |
@@ -64,6 +64,10 @@ A failure of any of these is a release blocker.
 | AUT-9 | Sensitive actions need recent password confirmation: role change, two-factor change, break-glass request and start. |
 | AUT-11 | Email and password are changed only by their owner. The new email must be confirmed, and the old address is informed. |
 | AUT-12 | An invitation for an existing account is accepted only after signing in to that account. |
+| AUT-13 | Opening an invitation moves the token from the address to the session. Accepting locks the company and the invitation, so two simultaneous attempts give one membership. |
+| AUT-14 | Sending invitations, opening links and changing email or password are rate limited. |
+| AUT-15 | A super admin may lock any other account, even a company's last active administrator, after giving a reason and confirming twice. The warning names every company that is left without one, and the list is checked again under the company locks. The lock ends sessions, reset links and remembered sign-ins, and changes no membership, role or data. See [Decision 14](DECISION-LOG.md#decision-14-a-super-admin-may-lock-the-last-administrator-of-a-company). |
+| AUT-16 | The platform audit entry of a lock holds the actor, account, reason, affected companies and classification. A company's own entry and notice name only that company and leave out the reason. The notice never goes to the locked account. |
 | AUT-10 | The first super admin is created with an interactive console command. No default account or password is ever seeded in production. |
 
 "Remember me" is not offered, because it would skip the second factor. Rejected two-factor and recovery codes are never kept in the session.
@@ -123,7 +127,7 @@ Rules and life cycle are in [ROLES-AND-PERMISSIONS.md, section 6](ROLES-AND-PERM
 | FIL-4 | Serve through an authorizing controller with `nosniff` and a safe `Content-Disposition`. |
 | FIL-5 | Office files are always downloaded and never shown inline. |
 | FIL-6 | Scan uploads with the server's antivirus. Files stay `QUARANTINED` until the check finishes. |
-| FIL-7 | Images used as logos or signatures are re-encoded, which also removes metadata. |
+| FIL-7 | Images used as logos or signatures are re-encoded, which also removes metadata. Company logos become PNG of at most 512 px. Without PHP's GD extension the upload is refused. |
 | FIL-8 | Apache must not execute PHP in any storage folder. |
 | FIL-9 | Limit uploads by user rate and company storage quota. |
 | FIL-10 | Livewire's temporary upload address requires sign-in and rate limits, uses the private disk, and has the same size limits. Temporary files are deleted within 24 hours. |
@@ -155,9 +159,11 @@ Laravel middleware sends the content policy so that it can include a nonce for V
 | Area | Recorded events |
 | --- | --- |
 | Access | Sign-in success and failure, sign-out, two-factor changes, password reset, company selected or switched, refused access to another company |
-| Platform | Company created or suspended, platform role granted or revoked |
+| Platform | Company created, edited, suspended, reactivated or archived, logo changed, platform role granted or revoked |
 | Break-glass | Requested, approved, rejected, started, page or file viewed, attempt refused, revoked, ended, reviewed |
-| People | Invited, joined, roles changed, membership suspended or ended, imported |
+| People | Invited, invitation sent again, revoked or accepted, joined, details or roles changed, membership suspended or ended, imported |
+| Account | Name, email or password changed, account created |
+| Departments and positions | Created, edited, archived, restored |
 | Courses | Submitted, published, returned, archived |
 | Training | Assigned, cancelled, due date changed, external completion, extra attempt |
 | Results | Competency assessed or superseded, certificate issued or revoked |
@@ -165,6 +171,7 @@ Laravel middleware sends the content policy so that it can include a nonce for V
 
 - Entries contain the actor, company, subject, time, IP address and changed fields.
 - They never contain passwords, tokens, two-factor secrets or answer text.
+- Pages show only fields from an allow-list. IP addresses appear in a company's log only for people who are or were members there.
 - Break-glass entries also contain the grant, reason, areas and time limit.
 - The application has no function to edit or delete entries. Database triggers refuse `UPDATE` and `DELETE`, and the application's account cannot remove them.
 - Each day's entries are exported with a checksum to storage that the application cannot change.

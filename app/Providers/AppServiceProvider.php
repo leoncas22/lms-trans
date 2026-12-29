@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Support\Tenancy\CompanyContext;
 use App\Support\TestDatabaseGuard;
 use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
+use Illuminate\Foundation\Console\ServeCommand;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -37,6 +38,9 @@ class AppServiceProvider extends ServiceProvider
         DB::prohibitDestructiveCommands(! TestDatabaseGuard::isSafe($this->app));
 
         $this->defineAreaGates();
+
+        // Lets the local web server load the GD extension the way start-local.cmd asks for it.
+        ServeCommand::$passthroughVariables[] = 'PHP_INI_SCAN_DIR';
 
         // Livewire posts to its own address. These checks of the page's route run there as well.
         Livewire::addPersistentMiddleware([

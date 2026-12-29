@@ -70,6 +70,14 @@ class AuthenticationServiceProvider extends ServiceProvider
             Limit::perHour(10)->by('password-reset-email:'.hash('sha256', Str::lower((string) $request->string('email')))),
         ]);
 
+        // Every invitation is an email to someone outside, so one account can send only so many.
+        RateLimiter::for('invitations', fn (Request $request) => [
+            Limit::perMinute(10)->by('invitations-minute:'.$request->user()?->id),
+            Limit::perHour(100)->by('invitations-hour:'.$request->user()?->id),
+        ]);
+
+        RateLimiter::for('invitation-links', fn (Request $request) => Limit::perMinute(20)->by('invitation-links:'.$request->ip()));
+
         RateLimiter::for('sensitive', fn (Request $request) => Limit::perMinute(6)->by('sensitive:'.($request->user()?->id ?? $request->ip())));
     }
 }

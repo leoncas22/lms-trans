@@ -114,6 +114,6 @@ class CompanyIsolationTest extends TestCase
         $tables = collect(Schema::getTables(schema: Schema::getCurrentSchemaName()))->pluck('name')
             ->filter(fn (string $table) => Schema::hasColumn($table, 'company_id'))->sort()->values()->all();
 
-        $this->assertSame(['audit_logs', 'break_glass_grants', 'company_membership_roles', 'company_memberships'], $tables);
+        $this->assertSame(['audit_logs', 'break_glass_grants', 'company_membership_roles', 'company_memberships', 'departments', 'invitation_roles', 'invitations', 'positions'], $tables);
     }
 }

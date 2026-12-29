@@ -15,7 +15,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-/** Has no screen yet. Invitations and company creation, the next module, are its callers. */
+/** Called when an invitation is accepted. The invitation has already settled who may give these roles. */
 final class CreateMembership
 {
     public function __construct(private AuditLogger $audit) {}

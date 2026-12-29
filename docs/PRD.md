@@ -70,13 +70,13 @@ Priority: **M** is required for version 1, **S** should be included, **C** is op
 | ID | Requirement | Priority |
 | --- | --- | --- |
 | ORG-1 | A super admin creates a company with a name, code, time zone and first administrator invitation. | M |
-| ORG-2 | A super admin suspends or reactivates a company. Nobody can enter it while it is suspended, members keep access to their other companies, and data is kept. | M |
+| ORG-2 | A super admin suspends, reactivates or archives a company. Nobody can enter it while it is suspended, members keep access to their other companies, and data is kept. | M |
 | ORG-3 | A company admin maintains departments and positions. | M |
-| ORG-4 | A company admin invites people by email. Invitations are single use and expire after 7 days. | M |
-| ORG-5 | A company admin changes a member's roles, department, position, display name and status. The last active company admin cannot be removed. | M |
+| ORG-4 | A company admin invites people by email. Invitations are single use and expire after 1, 3 or 7 days. | M |
+| ORG-5 | A company admin changes a member's roles, department, position, display name and status. The last active company admin cannot be removed, except that a super admin may lock the account in an emergency. Only a super admin gives or takes the administrator role. | M |
 | ORG-6 | A company admin ends the membership of people who leave. They lose access to this company at once, keep access to others, and their training history here is kept. | M |
 | ORG-7 | A company admin imports people from CSV and sees errors for each row before anything is saved. | S |
-| ORG-8 | A company admin sets the company logo, time zone and default language. | S |
+| ORG-8 | A super admin sets the company logo, time zone and default language. | S |
 | ORG-9 | A person selects the company to work in after sign-in and can switch at any time. Each switch checks their rights again. | M |
 | ORG-10 | The active company's name is visible on every company page. | M |
 | ORG-11 | Someone invited to a second company accepts with their existing account. The inviting admin does not learn that the account existed. | M |
