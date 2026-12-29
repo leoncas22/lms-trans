@@ -16,6 +16,7 @@ use App\Actions\Platform\AffectedCompaniesChanged;
 use App\Actions\Platform\ChangeAccountStatus;
 use App\Actions\Platform\RevokeCompanyAdmin;
 use App\Enums\CompanyRole;
+use App\Enums\LockType;
 use App\Models\Company;
 use App\Models\CompanyMembership;
 use App\Models\Department;
@@ -51,11 +52,12 @@ $companyRecord = fn (string $model) => $model::query()->withoutGlobalScope(Compa
 $run = match ($action) {
     'suspend' => (fn (CompanyMembership $member) => fn () => app(SuspendMembership::class)->handle($member, $actor))($companyRecord(CompanyMembership::class)),
     'revoke' => (fn (CompanyMembership $member) => fn () => app(RevokeCompanyAdmin::class)->handle($member, $actor))($companyRecord(CompanyMembership::class)),
-    'lock-account' => (fn (User $account) => fn () => app(ChangeAccountStatus::class)->lock($account, $actor, 'Suspected theft.', []))(User::query()->findOrFail($subjectId)),
-    'emergency-lock' => (function (User $account) use ($actor) {
+    'lock-account' => (fn (User $account) => fn () => app(ChangeAccountStatus::class)->lock($account, $actor, LockType::Administrative, 'Suspected theft.', []))(User::query()->findOrFail($subjectId)),
+    'security-lock', 'administrative-lock' => (function (User $account) use ($action, $actor) {
+        $type = $action === 'security-lock' ? LockType::Security : LockType::Administrative;
         $affected = app(ActiveCompanyAdmins::class)->soleMembershipsOf($account)->map(fn (CompanyMembership $membership) => $membership->company->public_id)->all();
 
-        return fn () => app(ChangeAccountStatus::class)->lock($account, $actor, 'Suspected theft.', $affected);
+        return fn () => app(ChangeAccountStatus::class)->lock($account, $actor, $type, 'Suspected theft.', $affected);
     })(User::query()->findOrFail($subjectId)),
     'reset-password' => (fn (User $account) => fn () => app(ResetUserPassword::class)->reset($account, ['password' => 'correct horse battery', 'password_confirmation' => 'correct horse battery']))(User::query()->findOrFail($subjectId)),
     'accept' => (fn (Invitation $invitation) => fn () => app(AcceptInvitation::class)->withAccount($invitation, $actor))($companyRecord(Invitation::class)),

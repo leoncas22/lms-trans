@@ -7,6 +7,7 @@ use App\Actions\Organization\CreateInvitation;
 use App\Actions\Platform\ChangeAccountStatus;
 use App\Enums\AuditEvent;
 use App\Enums\CompanyRole;
+use App\Enums\LockType;
 use App\Livewire\Platform\AccountStatus;
 use App\Models\AuditLog;
 use App\Models\Company;
@@ -28,7 +29,7 @@ use Tests\Concerns\BrowsesLikeAPerson;
 use Tests\Concerns\CreatesIdentities;
 use Tests\TestCase;
 
-/** What an emergency lock does to open invitations, and what unlocking asks for afterwards. */
+/** Decision 15. What each type of lock does to open invitations, and what unlocking asks for afterwards. */
 class EmergencyLockFollowUpTest extends TestCase
 {
     use BrowsesLikeAPerson, CreatesIdentities, DatabaseTransactions;
@@ -51,15 +52,15 @@ class EmergencyLockFollowUpTest extends TestCase
         return $this->member($this->company($company), CompanyRole::CompanyAdmin, $user);
     }
 
-    private function lock(User $account): void
+    private function lock(User $account, LockType $type = LockType::Security): void
     {
         $affected = app(ActiveCompanyAdmins::class)->soleMembershipsOf($account)->map(fn (CompanyMembership $membership) => $membership->company->public_id)->all();
-        app(ChangeAccountStatus::class)->lock($account, $this->operator, self::REASON, $affected);
+        app(ChangeAccountStatus::class)->lock($account, $this->operator, $type, self::REASON, $affected);
     }
 
-    private function lockAndUnlock(User $account): User
+    private function lockAndUnlock(User $account, LockType $type = LockType::Security): User
     {
-        $this->lock($account);
+        $this->lock($account, $type);
         app(ChangeAccountStatus::class)->unlock($account, $this->operator);
 
         return $account->fresh();
@@ -147,17 +148,105 @@ class EmergencyLockFollowUpTest extends TestCase
             ->assertSee([AuditEvent::InvitationRevoked->label(), $mine->email])->assertDontSee([$theirs->email, 'PT Dua', self::REASON]);
     }
 
-    public function test_a_standard_lock_revokes_nothing_and_asks_for_no_new_password(): void
+    public function test_an_administrative_lock_revokes_nothing_and_asks_for_no_new_password(): void
     {
         $admin = $this->admin();
         $this->member($admin->company, CompanyRole::CompanyAdmin);
         $invitation = $this->invitation($admin->company, $admin->user);
 
-        $user = $this->lockAndUnlock($admin->user);
+        $user = $this->lockAndUnlock($admin->user, LockType::Administrative);
 
         $this->assertNull($invitation->fresh()->revoked_at);
+        $this->assertSame(['ADMINISTRATIVE', 'STANDARD', 0, false], $this->lockRecord());
+        $this->signIn($user)->assertRedirect(route('two-factor.login'));
         $this->assertTrue($user->canSignIn());
         $this->assertNull(AuditLog::query()->where('event', AuditEvent::AccountUnlocked)->sole()->changes);
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    private function lockRecord(): array
+    {
+        $changes = AuditLog::query()->where('event', AuditEvent::AccountLocked)->sole()->changes;
+
+        return [$changes['type'], $changes['classification'], $changes['invitations_revoked'], $changes['password_reset_required']];
+    }
+
+    public function test_a_security_lock_does_both_when_no_company_loses_its_last_administrator(): void
+    {
+        $this->useRealSessions();
+        $admin = $this->admin();
+        $this->member($admin->company, CompanyRole::CompanyAdmin);
+        $invitations = [$this->invitation($admin->company, $admin->user), $this->invitation($this->company('PT Lain'), $admin->user)];
+
+        $user = $this->lockAndUnlock($admin->user);
+
+        foreach ($invitations as $invitation) {
+            $this->assertNotNull($invitation->fresh()->revoked_at);
+            $this->assertDatabaseHas('audit_logs', ['event' => AuditEvent::InvitationRevoked->value, 'subject_id' => $invitation->id, 'company_id' => $invitation->company_id]);
+        }
+        $this->assertSame(['SECURITY', 'STANDARD', 2, true], $this->lockRecord());
+        $this->assertDatabaseMissing('audit_logs', ['event' => AuditEvent::LastAdministratorLocked->value]);
+        $this->signIn($user)->assertSessionHasErrors(['email' => __('auth.failed')]);
+    }
+
+    public function test_an_emergency_lock_is_a_security_lock_whatever_was_chosen(): void
+    {
+        $admin = $this->admin();
+        $invitation = $this->invitation($admin->company, $admin->user);
+
+        $user = $this->lockAndUnlock($admin->user, LockType::Administrative);
+
+        $this->assertNotNull($invitation->fresh()->revoked_at);
+        $this->assertFalse($user->canSignIn());
+        $this->assertSame(['SECURITY', 'EMERGENCY', 1, true], $this->lockRecord());
+    }
+
+    public function test_an_administrative_lock_does_not_lift_an_earlier_requirement(): void
+    {
+        $user = $this->lockAndUnlock(User::factory()->create());
+
+        $this->assertFalse($this->lockAndUnlock($user, LockType::Administrative)->canSignIn());
+    }
+
+    public function test_invitations_of_a_locked_super_admin_are_revoked(): void
+    {
+        $other = $this->superAdmin();
+        $invitation = $this->invitation($this->company(), $other);
+
+        $this->lock($other);
+
+        $this->assertNotNull($invitation->fresh()->revoked_at);
+    }
+
+    public function test_the_type_must_be_chosen(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($this->operator);
+        $page = Livewire::test(AccountStatus::class)->set('email', $user->email)->call('find')->call('review')->assertSet('type', '')
+            ->set('reason', self::REASON)->set('acknowledged', true);
+
+        foreach (['', 'EMERGENCY'] as $type) {
+            $page->set('type', $type)->call('proceed')->assertHasErrors('type')->call('lock');
+        }
+        $this->assertTrue($user->fresh()->isActive());
+
+        $page->set('type', 'SECURITY')->assertSee(__('platform.accounts.type_effects')['SECURITY'])->call('proceed')->assertHasNoErrors()->call('lock')
+            ->assertSee(__('platform.accounts.types')['SECURITY']);
+        $this->assertSame(['SECURITY', 'STANDARD', 0, true], $this->lockRecord());
+    }
+
+    public function test_changing_the_type_after_confirming_starts_again(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($this->operator);
+        $page = Livewire::test(AccountStatus::class)->set('email', $user->email)->call('find')->call('review')
+            ->set('type', 'SECURITY')->set('reason', self::REASON)->set('acknowledged', true)->call('proceed')->assertSet('step', 'confirm');
+
+        $page->set('type', 'unknown')->assertOk()->assertSet('step', 'reason')->call('lock');
+
+        $this->assertTrue($user->fresh()->isActive());
     }
 
     public function test_a_lock_that_is_refused_revokes_nothing(): void
@@ -167,7 +256,7 @@ class EmergencyLockFollowUpTest extends TestCase
         $outsider = $this->admin('PT Dua')->user;
 
         try {
-            app(ChangeAccountStatus::class)->lock($admin->user, $outsider, self::REASON, [$admin->company->public_id]);
+            app(ChangeAccountStatus::class)->lock($admin->user, $outsider, LockType::Security, self::REASON, [$admin->company->public_id]);
             $this->fail('Only a super admin may lock an account.');
         } catch (AuthorizationException) {
         }
@@ -312,12 +401,13 @@ class EmergencyLockFollowUpTest extends TestCase
         $this->actingAs($this->operator);
 
         Livewire::test(AccountStatus::class)->set('email', $admin->user->email)->call('find')->call('review')
-            ->assertSee(__('platform.accounts.emergency_effect'))
+            ->assertSee([__('platform.accounts.always_security'), __('platform.accounts.type_effects')['SECURITY']])->assertDontSee(__('platform.accounts.type_choose'))
             ->set('reason', self::REASON)->set('acknowledged', true)->call('proceed')->call('lock')->assertHasNoErrors()
             ->call('unlock')->assertSee([__('platform.accounts.unlocked_reset'), __('platform.accounts.reset_required')]);
 
         $standard = $this->member($this->company('PT Dua'));
         Livewire::test(AccountStatus::class)->set('email', $standard->user->email)->call('find')->call('review')
-            ->assertDontSee(__('platform.accounts.emergency_effect'));
+            ->assertSee(__('platform.accounts.type_choose'))->assertDontSee(__('platform.accounts.always_security'))
+            ->set('type', 'ADMINISTRATIVE')->assertSee(__('platform.accounts.type_effects')['ADMINISTRATIVE']);
     }
 }

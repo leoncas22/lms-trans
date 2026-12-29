@@ -357,7 +357,7 @@ The global identity. It has **no** company, role, department or position.
 | name, email, password | existing | Email is unique across the platform. Only the person changes these |
 | pending_email? | string(254) | New address that is not confirmed yet. Sign-in keeps using `email` until then |
 | status | string(30) | `ACTIVE`, `LOCKED`. Locking stops access to every company and is a platform action. Memberships and roles stay unchanged |
-| password_reset_required_at? | dateTime | Set by an emergency lock and cleared by a completed password reset. While it is set, the account cannot sign in, even when `ACTIVE`. Rolling the migration back locks these accounts |
+| password_reset_required_at? | dateTime | Set by a security lock and cleared by a completed password reset. While it is set, the account cannot sign in, even when `ACTIVE`. Rolling the migration back locks these accounts |
 | locale? | string(5) | `id` or `en`. Null follows the company |
 | last_company_id? | FK companies | Only for ordering the company list. Never used for access |
 | last_login_at? | dateTime | |

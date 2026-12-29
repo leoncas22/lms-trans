@@ -260,28 +260,44 @@ The Phase 1B request left these points open. Each can be changed.
 
 **Replaces:** nothing. It limits the rule that a company keeps an active administrator to suspension and role changes.
 
-## Decision 15: An emergency lock cancels invitations and requires a new password
+## Decision 15: A security lock cancels invitations and requires a new password
 
-**Decision:** A lock classified `EMERGENCY` in Decision 14 also revokes every open invitation the account sent, and the account needs a password reset after it is unlocked. The owner approved this on 2026-12-29.
+**Decision:** Every account lock has an explicit type, `SECURITY` or `ADMINISTRATIVE`. A security lock also revokes every open invitation the account sent, and the account needs a password reset after it is unlocked. An administrative lock does neither. The owner approved this on 2026-12-29, first for emergency locks only and later the same day for all security locks.
+
+**The two types**
+
+| | `SECURITY` | `ADMINISTRATIVE` |
+| --- | --- | --- |
+| Meant for | Someone else may have used the account or may know its password | Any other reason to block the account |
+| Sessions, reset links, remembered sign-ins | End at once | End at once |
+| Open invitations the account sent | Revoked in all companies | Stay open |
+| After unlocking | Password reset required | The current password works again |
+| Memberships, roles, accepted invitations, two-factor sign-in | Unchanged | Unchanged |
 
 **Rules**
 
-- Invitations are revoked in all companies, including expired ones that could be sent again. Accepted invitations and existing memberships stay.
-- Each revocation has its own audit entry in the invitation's company. It names no other company and no reason.
+- The super admin chooses the type. Nothing is preselected, and the application never guesses it.
+- A lock classified `EMERGENCY` in Decision 14 is always a security lock, whatever was chosen. The page says so and offers no choice.
+- The platform audit entry of a lock holds the type, the classification, the number of revoked invitations and whether a password reset is required.
+- Revoking includes expired invitations that could be sent again. Each revocation has its own audit entry in the invitation's company. It names no other company and no reason.
 - After unlocking, the old password is refused like a wrong one. The way back is the normal reset link, sent to the account's address when the person asks for it. No password is generated or sent.
-- The new password must differ from the old one. Two-factor sign-in stays as it was, and a reset does not sign anyone in.
-- The unlock entry in the platform audit log records that a reset is required. The reset has its own entry.
+- The new password must differ from the old one. A reset does not sign anyone in.
+- The unlock entry records that a reset is required. The reset has its own entry.
 
 **Choices made while building it**
 
 | Choice | Reason |
 | --- | --- |
-| A `STANDARD` lock does neither | The approval is about emergency locks. A lock is `EMERGENCY` only when a company loses its last active administrator |
-| The requirement is set by the lock, not by the unlock | It cannot be forgotten, and a second lock does not lift it |
+| Type and classification are separate values | The type is the super admin's judgement. The classification follows from the companies affected |
+| The requirement is set by the lock, not by the unlock | It cannot be forgotten, and a later administrative lock does not lift it |
 | Until the reset, the person does not count as an active administrator | They cannot act for the company yet, so it still needs someone |
 | The lock also holds the companies of the open invitations | An invitation that is being accepted at that moment ends up either accepted or revoked |
+| Creating an invitation checks the sender's account under a lock | A super admin belongs to no company, so locking their account does not hold the company they invite into |
 | Rolling the migration back locks accounts that still need a reset | Without the column the old password would work again |
 
-**Limits:** whoever controls the person's mailbox can request the reset link too. If the mailbox may be stolen as well, keep the account locked until it is safe. Two-factor sign-in still protects administrators.
+**Limits**
+
+- Whoever controls the person's mailbox can request the reset link too. If the mailbox may be stolen as well, keep the account locked until it is safe. Two-factor sign-in still protects administrators.
+- The type of an existing lock cannot be changed. If an administrative lock turns out to be a security matter, keep the account locked: unlocking it to lock it again would let the old password work in between.
 
 **Replaces:** nothing. It adds to Decision 14.

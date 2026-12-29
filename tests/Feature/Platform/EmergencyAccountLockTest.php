@@ -6,6 +6,7 @@ use App\Actions\Platform\AffectedCompaniesChanged;
 use App\Actions\Platform\ChangeAccountStatus;
 use App\Enums\AuditEvent;
 use App\Enums\CompanyRole;
+use App\Enums\LockType;
 use App\Enums\UserStatus;
 use App\Livewire\Platform\AccountStatus;
 use App\Models\AuditLog;
@@ -55,7 +56,7 @@ class EmergencyAccountLockTest extends TestCase
     private function lockThroughThePage(User $account): Testable
     {
         return $this->startLocking($account)
-            ->set('reason', self::REASON)->set('acknowledged', true)->call('proceed')->assertHasNoErrors()
+            ->set('type', 'ADMINISTRATIVE')->set('reason', self::REASON)->set('acknowledged', true)->call('proceed')->assertHasNoErrors()
             ->call('lock')->assertHasNoErrors();
     }
 
@@ -78,7 +79,7 @@ class EmergencyAccountLockTest extends TestCase
         $this->lockThroughThePage($employee->user);
 
         $this->assertSame(UserStatus::Locked, $employee->user->fresh()->status);
-        $this->assertSame(['reason' => self::REASON, 'classification' => 'STANDARD', 'companies' => []], $this->lockEntry($employee->user)->changes);
+        $this->assertSame(['reason' => self::REASON, 'type' => 'ADMINISTRATIVE', 'classification' => 'STANDARD', 'companies' => [], 'invitations_revoked' => 0, 'password_reset_required' => false], $this->lockEntry($employee->user)->changes);
         Notification::assertNothingSent();
     }
 
@@ -165,7 +166,7 @@ class EmergencyAccountLockTest extends TestCase
 
         $this->expectException(ValidationException::class);
 
-        app(ChangeAccountStatus::class)->lock($user, $this->operator, '  ', []);
+        app(ChangeAccountStatus::class)->lock($user, $this->operator, LockType::Security, '  ', []);
     }
 
     public function test_both_confirmations_are_required(): void
@@ -187,7 +188,7 @@ class EmergencyAccountLockTest extends TestCase
         $first = $this->onlyAdminOf($this->company('PT Berubah'));
         $second = $this->onlyAdminOf($first->company);
         $page = $this->startLocking($first->user)->assertDontSee('PT Berubah')
-            ->set('reason', self::REASON)->set('acknowledged', true)->call('proceed');
+            ->set('type', 'ADMINISTRATIVE')->set('reason', self::REASON)->set('acknowledged', true)->call('proceed');
 
         $second->user->forceFill(['status' => UserStatus::Locked])->save();
         $page->call('lock')->assertSee(__('platform.accounts.list_changed'))->assertSee('PT Berubah')->assertSet('acknowledged', false)->assertSet('reason', self::REASON);
@@ -203,7 +204,7 @@ class EmergencyAccountLockTest extends TestCase
 
         $this->expectException(AffectedCompaniesChanged::class);
 
-        app(ChangeAccountStatus::class)->lock($admin->user, $this->operator, self::REASON, []);
+        app(ChangeAccountStatus::class)->lock($admin->user, $this->operator, LockType::Administrative, self::REASON, []);
     }
 
     public function test_sessions_end_and_nobody_can_sign_in_again(): void
@@ -217,7 +218,7 @@ class EmergencyAccountLockTest extends TestCase
         $this->signIn($user);
         $this->assertDatabaseCount('sessions', 2);
 
-        app(ChangeAccountStatus::class)->lock($user, $this->operator, self::REASON, []);
+        app(ChangeAccountStatus::class)->lock($user, $this->operator, LockType::Administrative, self::REASON, []);
 
         $this->assertDatabaseMissing('sessions', ['user_id' => $user->id]);
         $this->assertDatabaseMissing('password_reset_tokens', ['email' => $user->email]);
@@ -234,7 +235,7 @@ class EmergencyAccountLockTest extends TestCase
     {
         $user = User::factory()->create();
         $action = app(ChangeAccountStatus::class);
-        $action->lock($user, $this->operator, self::REASON, []);
+        $action->lock($user, $this->operator, LockType::Administrative, self::REASON, []);
         DB::table('sessions')->insert(['id' => 'late', 'user_id' => $user->id, 'payload' => '', 'last_activity' => now()->unix()]);
 
         $action->unlock($user, $this->operator);
@@ -305,11 +306,14 @@ class EmergencyAccountLockTest extends TestCase
         $this->assertNotNull($entry->created_at);
         $this->assertSame([
             'reason' => self::REASON,
+            'type' => 'SECURITY',
             'classification' => 'EMERGENCY',
             'companies' => [
                 ['id' => $second->public_id, 'name' => 'PT Dua', 'notified' => false],
                 ['id' => $company->public_id, 'name' => 'PT Satu', 'notified' => true],
             ],
+            'invitations_revoked' => 0,
+            'password_reset_required' => true,
         ], $entry->changes);
         $everything = AuditLog::query()->get()->toJson();
         foreach ([$admin->user->password, $admin->user->two_factor_secret, $admin->user->two_factor_recovery_codes] as $secret) {

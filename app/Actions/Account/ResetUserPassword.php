@@ -13,7 +13,7 @@ use Laravel\Fortify\Contracts\ResetsUserPasswords;
 final class ResetUserPassword implements ResetsUserPasswords
 {
     /**
-     * Also ends the requirement that an emergency lock left behind. The account is read again under a lock: if
+     * Also ends the requirement that a security lock left behind. The account is read again under a lock: if
      * it was locked after the link was checked, this reset must neither go through nor lift the new requirement.
      *
      * @param  array<string, mixed>  $input

@@ -1,4 +1,5 @@
 @use('App\Enums\LockClassification')
+@use('App\Enums\LockType')
 @use('App\Notifications\Platform\AdministratorLockedNotice')
 
 <div class="flex flex-col gap-6">
@@ -63,13 +64,22 @@
                         @endforeach
                     </ul>
                     <p class="mt-2">{{ __('platform.accounts.affected_next') }}</p>
-                    <p class="mt-2">{{ __('platform.accounts.emergency_effect') }}</p>
                 </x-ui.alert>
                 @include('partials.mail-notice')
             @endif
 
+            @if ($companies->isNotEmpty())
+                <p class="max-w-[70ch]">{{ __('platform.accounts.always_security') }}</p>
+            @endif
+
             @if ($step === 'reason')
                 <form wire:submit="proceed" class="flex max-w-2xl flex-col gap-5">
+                    @if ($companies->isEmpty())
+                        <x-ui.select name="type" wire:model.live="type" :label="__('platform.accounts.type')" :hint="__('platform.accounts.type_hint')" :placeholder="__('platform.accounts.type_choose')" :options="__('platform.accounts.types')" />
+                    @endif
+                    @if ($lockType)
+                        <p class="max-w-[70ch]" aria-live="polite">{{ __('platform.accounts.type_effects')[$lockType->value] }}</p>
+                    @endif
                     <x-ui.textarea name="reason" wire:model="reason" maxlength="1000" :label="__('platform.accounts.reason')" :hint="__('platform.accounts.reason_hint')" />
                     <div class="flex flex-col gap-1">
                         <label class="flex min-h-11 items-center gap-3"><input id="acknowledged" type="checkbox" wire:model="acknowledged" @error('acknowledged') aria-invalid="true" aria-describedby="acknowledged-error" @enderror class="size-5 shrink-0 accent-primary" /> {{ $companies->isEmpty() ? __('platform.accounts.acknowledge') : __('platform.accounts.acknowledge_affected') }}</label>
@@ -83,7 +93,8 @@
                     </div>
                 </form>
             @else
-                <dl><x-ui.detail :label="__('platform.accounts.reason')"><span class="break-words whitespace-pre-line">{{ $reason }}</span></x-ui.detail></dl>
+                <p class="max-w-[70ch]">{{ __('platform.accounts.type_effects')[$lockType->value] }}</p>
+                <dl class="flex flex-col gap-4"><x-ui.detail :label="__('platform.accounts.type')">{{ $lockType->label() }}</x-ui.detail><x-ui.detail :label="__('platform.accounts.reason')"><span class="break-words whitespace-pre-line">{{ $reason }}</span></x-ui.detail></dl>
                 <div class="flex flex-wrap gap-3">
                     <x-ui.button variant="danger" wire:click="lock" loading="lock"><x-ui.icon name="lock" /> {{ __('platform.accounts.lock_now') }}</x-ui.button>
                     <x-ui.button variant="secondary" wire:click="cancel">{{ __('common.cancel') }}</x-ui.button>
@@ -98,6 +109,9 @@
             <dl class="grid gap-x-8 gap-y-4 sm:grid-cols-2">
                 <x-ui.detail :label="__('audit.columns.time')"><x-ui.time :value="$lastLock->created_at" /></x-ui.detail>
                 <x-ui.detail :label="__('audit.columns.actor')">{{ $lastLock->actor?->name ?? __('audit.system') }}</x-ui.detail>
+                @if (isset($lastLock->changes['type']))
+                    <x-ui.detail :label="__('platform.accounts.type')">{{ LockType::from($lastLock->changes['type'])->label() }}</x-ui.detail>
+                @endif
                 @if (isset($lastLock->changes['reason']))
                     <x-ui.detail :label="__('platform.accounts.classification')">{{ LockClassification::from($lastLock->changes['classification'])->label() }}</x-ui.detail>
                     <x-ui.detail :label="__('platform.accounts.reason')"><span class="break-words whitespace-pre-line">{{ $lastLock->changes['reason'] }}</span></x-ui.detail>

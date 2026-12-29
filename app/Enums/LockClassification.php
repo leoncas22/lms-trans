@@ -2,7 +2,7 @@
 
 namespace App\Enums;
 
-/** An emergency lock leaves at least one company without an active administrator. */
+/** An emergency lock leaves at least one company without an active administrator. It always counts as a security lock. */
 enum LockClassification: string
 {
     case Standard = 'STANDARD';

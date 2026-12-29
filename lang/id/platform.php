@@ -23,7 +23,7 @@ return [
 
     'accounts' => [
         'title' => 'Status akun',
-        'intro' => 'Kunci akun jika kata sandinya mungkin diketahui orang lain. Akun yang terkunci tidak dapat masuk ke perusahaan mana pun.',
+        'intro' => 'Kunci akun agar orang ini tidak dapat masuk ke perusahaan mana pun, misalnya jika kata sandinya mungkin diketahui orang lain.',
         'find' => 'Cari akun',
         'not_found' => 'Tidak ada akun dengan alamat email ini.',
         'active' => 'Aktif',
@@ -59,7 +59,18 @@ return [
         'unlocked' => 'Akun dapat digunakan lagi.',
         'unlocked_reset' => 'Kunci akun telah dibuka, tetapi kata sandi lama tidak berlaku lagi. Minta orang ini memilih “Lupa kata sandi?” di halaman masuk.',
         'reset_required' => 'Perlu kata sandi baru',
-        'emergency_effect' => 'Undangan yang dikirim orang ini dan belum diterima akan dibatalkan di semua perusahaan. Setelah kunci dibuka, orang ini harus membuat kata sandi baru melalui tautan reset.',
+        'type' => 'Jenis penguncian',
+        'type_hint' => 'Pilih “Keamanan” jika akun mungkin dipakai orang lain atau kata sandinya mungkin diketahui orang lain. Pilihan ini disimpan di log audit.',
+        'type_choose' => 'Pilih jenis',
+        'types' => [
+            'SECURITY' => 'Keamanan',
+            'ADMINISTRATIVE' => 'Administratif',
+        ],
+        'type_effects' => [
+            'SECURITY' => 'Undangan yang dikirim orang ini dan belum diterima akan dibatalkan di semua perusahaan. Setelah kunci dibuka, orang ini harus membuat kata sandi baru melalui tautan reset.',
+            'ADMINISTRATIVE' => 'Undangan yang dikirim orang ini tetap berlaku. Setelah kunci dibuka, kata sandi saat ini dapat dipakai lagi.',
+        ],
+        'always_security' => 'Sebuah perusahaan kehilangan administrator aktif terakhirnya, jadi ini selalu dihitung sebagai penguncian keamanan.',
         'own_account' => 'Anda tidak dapat mengunci akun sendiri.',
     ],
 

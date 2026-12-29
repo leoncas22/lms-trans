@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /** Set by an emergency lock. Until the owner completes a password reset, the account cannot sign in. */
+    /** Set by a security lock. Until the owner completes a password reset, the account cannot sign in. */
     public function up(): void
     {
         Schema::table('users', function (Blueprint $table) {

@@ -78,7 +78,7 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
         return $this->status === UserStatus::Active;
     }
 
-    /** After an emergency lock, unlocking alone is not enough: the owner must also have set a new password. */
+    /** After a security lock, unlocking alone is not enough: the owner must also have set a new password. */
     public function canSignIn(): bool
     {
         return $this->isActive() && $this->password_reset_required_at === null;

@@ -23,7 +23,7 @@ return [
 
     'accounts' => [
         'title' => 'Account status',
-        'intro' => 'Lock an account if someone else may know its password. A locked account cannot sign in to any company.',
+        'intro' => 'Lock an account so that the person cannot sign in to any company, for example if someone else may know its password.',
         'find' => 'Find account',
         'not_found' => 'No account uses this email address.',
         'active' => 'Active',
@@ -59,7 +59,18 @@ return [
         'unlocked' => 'The account can be used again.',
         'unlocked_reset' => 'The account is unlocked, but the old password no longer works. Ask the person to choose “Forgot your password?” on the sign-in page.',
         'reset_required' => 'New password required',
-        'emergency_effect' => 'Invitations this person sent that nobody has accepted are cancelled in every company. After unlocking, the person must set a new password through the reset link.',
+        'type' => 'Type of lock',
+        'type_hint' => 'Choose “Security” if someone else may have used the account or may know its password. This choice is kept in the audit log.',
+        'type_choose' => 'Choose a type',
+        'types' => [
+            'SECURITY' => 'Security',
+            'ADMINISTRATIVE' => 'Administrative',
+        ],
+        'type_effects' => [
+            'SECURITY' => 'Invitations this person sent that nobody has accepted are cancelled in every company. After unlocking, the person must set a new password through the reset link.',
+            'ADMINISTRATIVE' => 'Invitations this person sent stay open. After unlocking, the current password works again.',
+        ],
+        'always_security' => 'A company loses its last active administrator, so this always counts as a security lock.',
         'own_account' => 'You cannot lock your own account.',
     ],
 

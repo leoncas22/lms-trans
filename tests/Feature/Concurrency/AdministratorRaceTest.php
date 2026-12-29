@@ -11,6 +11,7 @@ use App\Actions\Platform\ChangeAccountStatus;
 use App\Actions\Platform\RevokeCompanyAdmin;
 use App\Enums\AuditEvent;
 use App\Enums\CompanyRole;
+use App\Enums\LockType;
 use App\Enums\PlatformRole;
 use App\Models\Company;
 use App\Models\CompanyMembership;
@@ -162,7 +163,7 @@ class AdministratorRaceTest extends TestCase
         $other = $this->superAdmin();
 
         DB::beginTransaction();
-        app(ChangeAccountStatus::class)->lock($other, $this->superAdmin, 'Two at once.', []);
+        app(ChangeAccountStatus::class)->lock($other, $this->superAdmin, LockType::Administrative, 'Two at once.', []);
         $worker = $this->startWorker('lock-account', $this->superAdmin->id, $other->id);
         $this->assertWaits($worker);
         DB::commit();
@@ -288,7 +289,7 @@ class AdministratorRaceTest extends TestCase
      */
     private function lockAccount(CompanyMembership $member, array $confirmedCompanies): void
     {
-        app(ChangeAccountStatus::class)->lock($member->user, $this->superAdmin, 'Suspected theft.', $confirmedCompanies);
+        app(ChangeAccountStatus::class)->lock($member->user, $this->superAdmin, LockType::Administrative, 'Suspected theft.', $confirmedCompanies);
     }
 
     private function company(): Company

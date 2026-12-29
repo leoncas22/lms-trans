@@ -53,8 +53,9 @@ final class CreateInvitation
         return DB::transaction(function () use ($company, $actor, $email, $roles, $validDays, $employment) {
             $company = $this->lock->company($company->id);
 
-            // An emergency lock revokes the invitations of the account. None may be added after that.
-            if (! User::query()->findOrFail($actor->id)->canSignIn()) {
+            // A security lock revokes the invitations of the account. None may be added after that.
+            // The row is locked, because a super admin's account can be locked without a lock on this company.
+            if (! User::query()->sharedLock()->findOrFail($actor->id)->canSignIn()) {
                 throw new AuthorizationException;
             }
 

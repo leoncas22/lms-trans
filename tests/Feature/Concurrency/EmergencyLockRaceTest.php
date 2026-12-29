@@ -6,6 +6,7 @@ use App\Actions\Organization\AcceptInvitation;
 use App\Actions\Organization\CreateInvitation;
 use App\Actions\Platform\ChangeAccountStatus;
 use App\Enums\CompanyRole;
+use App\Enums\LockType;
 use App\Enums\PlatformRole;
 use App\Enums\UserStatus;
 use App\Models\Company;
@@ -15,10 +16,11 @@ use App\Models\PlatformRoleAssignment;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\RunsConcurrently;
 use Tests\TestCase;
 
-/** An emergency lock that meets another request at the same moment. This process is one side, the worker the other. */
+/** A lock that meets another request at the same moment. This process is one side, the worker the other. */
 class EmergencyLockRaceTest extends TestCase
 {
     use RunsConcurrently;
@@ -52,18 +54,33 @@ class EmergencyLockRaceTest extends TestCase
         return Invitation::factory()->for($this->company())->withRoles(CompanyRole::Employee)->create(['email' => $invited->email, 'invited_by' => $this->admin->user_id]);
     }
 
-    private function lockAccount(): void
+    private function lockAccount(LockType $type = LockType::Security, bool $isEmergency = true): void
     {
-        app(ChangeAccountStatus::class)->lock($this->admin->user, $this->superAdmin, 'Suspected theft.', [$this->admin->company->public_id]);
+        app(ChangeAccountStatus::class)->lock($this->admin->user, $this->superAdmin, $type, 'Suspected theft.', $isEmergency ? [$this->admin->company->public_id] : []);
     }
 
-    public function test_an_invitation_accepted_first_stays_accepted(): void
+    private function addSecondAdministrator(): void
     {
+        CompanyMembership::factory()->for($this->admin->company)->for($this->user())->withRoles(CompanyRole::CompanyAdmin)->create();
+    }
+
+    /**
+     * @return array<string, array{bool}>
+     */
+    public static function securityLocks(): array
+    {
+        return ['emergency' => [true], 'another administrator is left' => [false]];
+    }
+
+    #[DataProvider('securityLocks')]
+    public function test_an_invitation_accepted_first_stays_accepted(bool $isEmergency): void
+    {
+        $isEmergency || $this->addSecondAdministrator();
         $invitation = $this->invitationElsewhere($invited = $this->user());
 
         DB::beginTransaction();
         app(AcceptInvitation::class)->withAccount($invitation, $invited);
-        $worker = $this->startWorker('emergency-lock', $this->admin->user_id, $this->superAdmin->id);
+        $worker = $this->startWorker('security-lock', $this->admin->user_id, $this->superAdmin->id);
         $this->assertWaits($worker);
         DB::commit();
 
@@ -74,12 +91,14 @@ class EmergencyLockRaceTest extends TestCase
         $this->assertFalse($this->admin->user->fresh()->isActive());
     }
 
-    public function test_an_invitation_revoked_first_cannot_be_accepted(): void
+    #[DataProvider('securityLocks')]
+    public function test_an_invitation_revoked_first_cannot_be_accepted(bool $isEmergency): void
     {
+        $isEmergency || $this->addSecondAdministrator();
         $invitation = $this->invitationElsewhere($invited = $this->user());
 
         DB::beginTransaction();
-        $this->lockAccount();
+        $this->lockAccount(isEmergency: $isEmergency);
         $worker = $this->startWorker('accept', $invitation->id, $invited->id);
         $this->assertWaits($worker);
         DB::commit();
@@ -90,11 +109,62 @@ class EmergencyLockRaceTest extends TestCase
         $this->assertDatabaseMissing('company_memberships', ['company_id' => $invitation->company_id, 'user_id' => $invited->id]);
     }
 
+    public function test_an_administrative_lock_leaves_an_invitation_that_is_being_accepted_alone(): void
+    {
+        $this->addSecondAdministrator();
+        $invitation = $this->invitationElsewhere($invited = $this->user());
+
+        DB::beginTransaction();
+        $this->lockAccount(LockType::Administrative, isEmergency: false);
+        $worker = $this->startWorker('accept', $invitation->id, $invited->id);
+        $this->assertWaits($worker);
+        DB::commit();
+
+        $this->assertSame('done', $this->resultOf($worker));
+        $this->assertNotNull($invitation->fresh()->accepted_at);
+        $this->assertNull($invitation->fresh()->revoked_at);
+    }
+
+    /** Only the first lock counts. The second finds the account locked and changes neither the type nor the rest. */
+    public function test_two_locks_of_different_types_do_not_mix(): void
+    {
+        $this->addSecondAdministrator();
+        $invitation = $this->invitationElsewhere($this->user());
+
+        DB::beginTransaction();
+        $this->lockAccount(isEmergency: false);
+        $worker = $this->startWorker('administrative-lock', $this->admin->user_id, $this->superAdmin->id);
+        $this->assertWaits($worker);
+        DB::commit();
+
+        $this->assertSame('refused', $this->resultOf($worker));
+        $this->assertSame(1, DB::table('audit_logs')->where('event', 'account.locked')->count());
+        $this->assertNotNull($invitation->fresh()->revoked_at);
+        $this->assertNotNull($this->admin->user->fresh()->password_reset_required_at);
+    }
+
+    /** A super admin belongs to no company, so the lock holds only their account and not the company they invite into. */
+    public function test_a_locked_super_admin_cannot_finish_an_invitation(): void
+    {
+        $other = $this->user();
+        PlatformRoleAssignment::query()->forceCreate(['user_id' => $other->id, 'role' => PlatformRole::SuperAdmin]);
+        $company = $this->company();
+
+        DB::beginTransaction();
+        app(ChangeAccountStatus::class)->lock($other, $this->superAdmin, LockType::Security, 'Suspected theft.', []);
+        $worker = $this->startWorker('invite', $company->id, $other->id);
+        $this->assertWaits($worker);
+        DB::commit();
+
+        $this->assertSame('refused', $this->resultOf($worker));
+        $this->assertDatabaseMissing('invitations', ['invited_by' => $other->id]);
+    }
+
     public function test_an_invitation_created_first_is_revoked_too(): void
     {
         DB::beginTransaction();
         $invitation = app(CreateInvitation::class)->handle($this->admin->company, $this->admin->user, 'race-new@example.com', [CompanyRole::Employee]);
-        $worker = $this->startWorker('emergency-lock', $this->admin->user_id, $this->superAdmin->id);
+        $worker = $this->startWorker('security-lock', $this->admin->user_id, $this->superAdmin->id);
         $this->assertWaits($worker);
         DB::commit();
 
@@ -119,7 +189,7 @@ class EmergencyLockRaceTest extends TestCase
     {
         DB::beginTransaction();
         Company::query()->whereKey($this->admin->company_id)->lockForUpdate()->sole();
-        $worker = $this->startWorker('emergency-lock', $this->admin->user_id, $this->superAdmin->id);
+        $worker = $this->startWorker('security-lock', $this->admin->user_id, $this->superAdmin->id);
         $this->assertWaits($worker);
         $invitation = $this->invitationElsewhere($this->user());
         DB::commit();

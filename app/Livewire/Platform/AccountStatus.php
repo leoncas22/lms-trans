@@ -5,6 +5,7 @@ namespace App\Livewire\Platform;
 use App\Actions\Platform\AffectedCompaniesChanged;
 use App\Actions\Platform\ChangeAccountStatus;
 use App\Enums\AuditEvent;
+use App\Enums\LockType;
 use App\Models\AuditLog;
 use App\Models\Company;
 use App\Models\CompanyMembership;
@@ -14,6 +15,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -43,6 +45,9 @@ class AccountStatus extends Component
     #[Locked]
     public bool $listChanged = false;
 
+    /** The super admin's own choice, without a default. A lock that affects a company is a security lock anyway. */
+    public string $type = '';
+
     public string $reason = '';
 
     public bool $acknowledged = false;
@@ -54,7 +59,7 @@ class AccountStatus extends Component
 
     public function find(): void
     {
-        $this->reset('accountId', 'message', 'reason');
+        $this->reset('accountId', 'message', 'type', 'reason');
         $this->cancel();
         $validated = $this->validate(['email' => ['required', 'string', 'email']]);
 
@@ -76,6 +81,14 @@ class AccountStatus extends Component
         $this->step = 'reason';
         $this->affected = $activeAdmins->soleMembershipsOf($account)
             ->map(fn (CompanyMembership $membership) => $membership->company->public_id)->all();
+    }
+
+    /** The final confirmation is for the type on the screen. Another one starts again at the first step. */
+    public function updatedType(): void
+    {
+        if ($this->step === 'confirm') {
+            $this->step = 'reason';
+        }
     }
 
     public function proceed(): void
@@ -108,7 +121,7 @@ class AccountStatus extends Component
         $this->validateDecision();
 
         try {
-            $change->lock($account, Auth::user(), $this->reason, $this->affected);
+            $change->lock($account, Auth::user(), $this->lockType(), $this->reason, $this->affected);
         } catch (AffectedCompaniesChanged) {
             $this->review($activeAdmins);
             $this->listChanged = true;
@@ -117,7 +130,7 @@ class AccountStatus extends Component
         }
 
         $this->cancel();
-        $this->reset('reason');
+        $this->reset('type', 'reason');
         $this->message = __('platform.accounts.locked');
     }
 
@@ -138,18 +151,25 @@ class AccountStatus extends Component
         return view('livewire.platform.account-status', [
             'account' => $account,
             'lastLock' => $lastLock,
+            'lockType' => $this->lockType(),
             'companies' => $companies,
             'administered' => $lastLock === null ? [] : $activeAdmins->companiesWith($companies->modelKeys()),
         ]);
+    }
+
+    private function lockType(): ?LockType
+    {
+        return $this->affected === [] ? LockType::tryFrom($this->type) : LockType::Security;
     }
 
     private function validateDecision(): void
     {
         $this->reason = trim($this->reason);
         $this->validate([
+            'type' => [Rule::requiredIf($this->affected === []), 'nullable', Rule::enum(LockType::class)],
             'reason' => ['required', 'string', 'min:'.ChangeAccountStatus::MIN_REASON, 'max:'.ChangeAccountStatus::MAX_REASON],
             'acknowledged' => ['accepted'],
-        ], ['acknowledged.accepted' => __('platform.accounts.acknowledge_required')], ['reason' => __('platform.accounts.reason')]);
+        ], ['acknowledged.accepted' => __('platform.accounts.acknowledge_required')], ['type' => __('platform.accounts.type'), 'reason' => __('platform.accounts.reason')]);
     }
 
     private function lastLockOf(User $account): ?AuditLog
