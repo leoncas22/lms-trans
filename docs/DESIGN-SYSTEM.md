@@ -80,7 +80,7 @@ A company can add its logo to the header, certificates and email. Company colour
 
 ## 3. Typography
 
-**IBM Plex Sans** is used for headings and body text, with `ui-sans-serif, system-ui, sans-serif` as fallback. It stays clear in dense tables and has tabular figures. Host the font files with the application rather than loading them from Google, so the LMS works on restricted networks and sends no visitor data to a third party.
+**IBM Plex Sans** is used for headings and body text, with `ui-sans-serif, system-ui, sans-serif` as fallback. It stays clear in dense tables and has tabular figures. The variable font comes from the npm package `@fontsource-variable/ibm-plex-sans`, and its family name in CSS is `IBM Plex Sans Variable`. Host the font files with the application rather than loading them from Google, so the LMS works on restricted networks and sends no visitor data to a third party.
 
 | Style | Size / line height | Weight | Use |
 | --- | --- | --- | --- |
@@ -115,7 +115,7 @@ Tokens are defined once in `resources/css/app.css` during Phase 1:
 
 ```css
 @theme {
-    --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'IBM Plex Sans Variable', ui-sans-serif, system-ui, sans-serif;
 
     --color-canvas: #f8fafc;
     --color-surface: #ffffff;

@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | Updated on 2026-12-29 for decisions 7 and 9 (PHP 8.2, Laravel 12, MariaDB 10.11.20) |
 | Last updated | 2026-12-29 |
-| Current phase | Phase 0: decisions made. The security updates are committed locally and not yet merged. The local databases and test safeguards are in place. Packages await approval |
+| Current phase | Phase 0: decisions made. The security updates, documents, local databases and test safeguards are in `main`. The Phase 1 packages are installed on `feature/phase-1-foundation`. No module has been started |
 | Related | [Decision log](DECISION-LOG.md) |
 
 The phases are in dependency order. They carry no dates, because the team and its availability are not yet known.
@@ -55,12 +55,12 @@ flowchart TD
 | # | Action | Who | Needed before |
 | --- | --- | --- | --- |
 | E1 | Commit the documentation | Owner | Approved and done on 2026-12-29 |
-| E2 | Merge the security updates and documentation into `main`, and push | Owner | Phase 1 |
+| E2 | Merge the security updates and documentation into `main`, and push | Owner | Done on 2026-12-29 |
 | E3 | Confirm the production database version | Owner | Done on 2026-12-29: MariaDB 10.11.20 |
 | E4 | Create `lms_laravel`, `lms_laravel_test` and their two accounts in the local XAMPP | Owner | Done on 2026-12-29 |
 | E5 | Change the configuration and add the safeguards (listed below) | Owner | Done on 2026-12-29 |
 | E6 | Run Laravel's three existing migrations, first on the test database, then on `lms_laravel` | Owner | Done on 2026-12-29 |
-| E7 | Install the Phase 1 packages | Owner | Phase 1 |
+| E7 | Install the Phase 1 packages | Owner | Approved and installed on 2026-12-29 |
 
 ### Phase 1 database preparation
 
@@ -152,15 +152,15 @@ An assessment only collects facts for a decision. It changes nothing on producti
 
 ## 5. Package review
 
-Reviewed on 2026-12-29, and reviewed again the same day for decision 7. **None is installed.** "Resolved" means that Composer selected it together with Laravel 12.78.0 for PHP 8.2 in a trial outside the project. That trial added 30 packages, including indirect ones, and changed no existing package.
+Reviewed on 2026-12-29, and reviewed again the same day for decision 7. **The three Phase 1 packages are installed. The others are not.** "Resolved" means that Composer selected it together with Laravel 12.78.0 for PHP 8.2 in a trial outside the project. That trial added 30 packages, including indirect ones, and changed no existing package.
 
 ### Summary
 
 | Package | Constraint | Phase | Recommendation |
 | --- | --- | --- | --- |
-| `livewire/livewire` | `^4.4.9` | 1 | **Install** (technology approved) |
-| `laravel/fortify` | `^1.45` | 1 | **Install** |
-| `@fontsource/ibm-plex-sans` | `^6.0` | 1 | **Install** |
+| `livewire/livewire` | `^4.4.9` | 1 | **Installed** (4.4.14) |
+| `laravel/fortify` | `^1.45` | 1 | **Installed** (1.45.0), with its routes switched off |
+| `@fontsource-variable/ibm-plex-sans` | `^5.3.1` | 1 | **Installed** (5.3.1), chosen by the owner |
 | `symfony/html-sanitizer` | `^7.4.27` | 3 | **Install in Phase 3**, review again then. Version 8 needs PHP 8.4 and is not allowed |
 | `barryvdh/laravel-dompdf` with `dompdf/dompdf` | `^3.1.2` and `^3.1.6` | 5 | **Wait until Phase 5**, review again then |
 | `alpinejs`, `@alpinejs/csp` | – | – | **Reject**: included in Livewire |
@@ -189,20 +189,20 @@ Reviewed on 2026-12-29, and reviewed again the same day for decision 7. **None i
 | Security history | 3 advisories: two-factor weakness (2022), sign-in timing (fixed in 1.44.0), rate limit bypass through database collation (fixed in 1.45.0) |
 | Alternatives | Writing it ourselves; the Laravel starter kits, which suit new projects |
 | Reasons for | Sign-in code is easy to get subtly wrong. Fortify has no screens of its own, so the design system still applies |
-| Reasons for care | Also installs passkey, QR code and one-time password libraries. Registration and passkeys stay switched off |
+| Reasons for care | Also installs passkey, QR code and one-time password libraries. Its routes are active as soon as it is installed, so `AppServiceProvider` calls `Fortify::ignoreRoutes()` until authentication is built. Registration and passkeys stay switched off after that |
 
-### `@fontsource/ibm-plex-sans`
+### `@fontsource-variable/ibm-plex-sans`
 
 | | |
 | --- | --- |
 | Purpose | Font files served by the application itself |
 | Modules | Interface |
 | Compatibility | Independent of Laravel, PHP and database; bundled by Vite |
-| Maintenance, licence | Version 6.0.1, updated 2026-12-27; OFL-1.1, which allows commercial use and embedding |
+| Maintenance, licence | Version 5.3.1. A newer major version, 6.0.1, exists; OFL-1.1, which allows commercial use and embedding |
 | Security history | None found by `npm audit`; contains only fonts and CSS |
 | Alternatives | Copying the font files by hand; the system font |
 | Reasons for | No request to Google, works on closed networks, simple updates |
-| Reasons for care | Purely visual. Import only the weights and character sets in use |
+| Reasons for care | Purely visual. One variable file for each character set covers all weights, and browsers load only the sets a page uses |
 
 ### `symfony/html-sanitizer`
 

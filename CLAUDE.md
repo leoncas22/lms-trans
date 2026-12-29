@@ -15,11 +15,11 @@ The architecture decisions of 2026-12-29 are approved. No LMS module, migration 
 | PHP | **8.2** | 8.2 through XAMPP |
 | Laravel | **12** | 12 |
 | Database | **MariaDB 10.11.20**, the same in development, tests and production | MariaDB 10.11.20 through XAMPP |
-| Interface | Blade, Livewire 4 with its Alpine.js, Tailwind CSS 4, Vite | Blade, Tailwind CSS 4, Vite |
+| Interface | Blade, Livewire 4 with its Alpine.js, Tailwind CSS 4, Vite | Blade, Livewire 4, Tailwind CSS 4, Vite |
 
 **Do not upgrade to PHP 8.3 or later or to Laravel 13, and do not add anything that needs them.** The production server provides XAMPP with PHP 8.2 and decides what is compatible. Security support ends on 31 December 2026 for PHP 8.2 and on 24 February 2027 for Laravel 12. This is a known, accepted risk, and not a reason to start an upgrade.
 
-New packages are planned but not approved. The local databases exist and hold only Laravel's default tables. Do not go beyond that until the owner says so. Check [docs/IMPLEMENTATION-ROADMAP.md](docs/IMPLEMENTATION-ROADMAP.md) for the current phase, and do not build ahead of it.
+The Phase 1 packages are installed: Livewire, Fortify and IBM Plex Sans. Fortify's routes are switched off in `AppServiceProvider` until the owner approves the authentication work. Other packages are not approved. The local databases exist and hold only Laravel's default tables. Do not go beyond that until the owner says so. Check [docs/IMPLEMENTATION-ROADMAP.md](docs/IMPLEMENTATION-ROADMAP.md) for the current phase, and do not build ahead of it.
 
 ## Read before you work
 
