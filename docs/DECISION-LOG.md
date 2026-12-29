@@ -6,12 +6,14 @@ Decisions approved by the project owner. Newest entries go at the end. Do not re
 | --- | --- | --- | --- |
 | [1](#decision-1-runtime-and-framework) | Runtime and framework | **Superseded by decision 7**; never executed | 2026-12-29 |
 | [2](#decision-2-multi-company-users) | Multi-company users | Approved with changes | 2026-12-29 |
-| [3](#decision-3-database-standard) | MariaDB 11.4 LTS and isolated testing | Version **superseded by decision 8**; separate test database still applies | 2026-12-29 |
+| [3](#decision-3-database-standard) | MariaDB 11.4 LTS and isolated testing | Version **superseded by decision 9**; separate test database still applies | 2026-12-29 |
 | [4](#decision-4-package-approval) | Package approval process | Approved; packages reviewed again for decision 7, await approval | 2026-12-29 |
 | [5](#decision-5-super-admin-access) | Break-glass access for super admins | Approved | 2026-12-29 |
 | [6](#decision-6-language) | Indonesian first, English second | Approved with changes | 2026-12-29 |
 | [7](#decision-7-keep-php-82-and-laravel-12) | Keep PHP 8.2 and Laravel 12 on XAMPP | Approved | 2026-12-29 |
-| [8](#decision-8-database-baseline-follows-production) | Database baseline follows production | Approved; production version not yet known | 2026-12-29 |
+| [8](#decision-8-database-baseline-follows-production) | Database baseline follows production | Approved; version set by decision 9 | 2026-12-29 |
+| [9](#decision-9-mariadb-101120-is-the-database-baseline) | MariaDB 10.11.20 is the database baseline | Approved | 2026-12-29 |
+| [10](#decision-10-utc-inside-asiajakarta-for-display) | UTC inside, Asia/Jakarta for display | Approved | 2026-12-29 |
 
 ## Decision 1: Runtime and framework
 
@@ -57,7 +59,7 @@ Decisions approved by the project owner. Newest entries go at the end. Do not re
 
 ## Decision 3: Database standard
 
-> The version is superseded by [decision 8](#decision-8-database-baseline-follows-production). The separate test database and the block on destructive commands still apply.
+> The version is superseded by [decision 9](#decision-9-mariadb-101120-is-the-database-baseline). MariaDB 11.4 must not be installed. The separate test database and the block on destructive commands still apply.
 
 **Decision:** MariaDB 11.4 LTS for development, integration tests and production, with a separate `lms_laravel_test` database for tests.
 
@@ -137,6 +139,8 @@ Decisions approved by the project owner. Newest entries go at the end. Do not re
 
 ## Decision 8: Database baseline follows production
 
+> The open question of the version was answered by [decision 9](#decision-9-mariadb-101120-is-the-database-baseline).
+
 **Decision:** development, tests and production use one database baseline, set by the version on the production server. The separate test database `lms_laravel_test` stays mandatory.
 
 **Rationale**
@@ -152,3 +156,40 @@ Decisions approved by the project owner. Newest entries go at the end. Do not re
 - If production runs MySQL instead of MariaDB, the connection and the audit triggers are reviewed again.
 
 **Replaces:** the version in decision 3, and its statement that MySQL is not a target.
+
+## Decision 9: MariaDB 10.11.20 is the database baseline
+
+**Decision:** MariaDB 10.11.20 for local development, automated tests and production. Development uses `lms_laravel`, tests use `lms_laravel_test` with their own account, and production uses the existing database configured by the infrastructure team.
+
+**Rationale**
+
+- The owner confirmed that production runs MariaDB 10.11.20. The local XAMPP has the same version.
+- No additional installation is needed, and all three environments behave alike.
+
+**Implications**
+
+- MariaDB 11.4 is not installed, and the XAMPP installation stays as it is. Features that MariaDB 10.11 lacks are not used.
+- The test guard accepts only this exact version. A change on production, including a patch release, is recorded here and updated in the guard.
+- The test account can reach only `lms_laravel_test`. Production credentials are never used by tests or stored on development computers.
+- Commands that reset a database are blocked everywhere except the test database.
+- Community support for MariaDB 10.11 ends on 16 February 2028.
+- The owner approved the local setup on 2026-12-29 and creates the databases and accounts personally. The design is in [database design, section 2](DATABASE-ERD.md#2-environments-and-test-isolation).
+
+**Replaces:** the version in decision 3, and completes decision 8.
+
+## Decision 10: UTC inside, Asia/Jakarta for display
+
+**Decision:** Laravel's application time zone and all stored moments stay in UTC. `APP_DISPLAY_TIMEZONE`, read by `config('app.display_timezone')`, sets the default time zone for display. Its default is `Asia/Jakarta`. No time zone is set in `config/database.php`.
+
+**Rationale**
+
+- One internal time zone keeps due dates, quiz deadlines and logs unambiguous.
+- Companies can work in different time zones, so display must be separate from storage.
+
+**Implications**
+
+- The time zone for display is the company's own setting once companies exist, and `app.display_timezone` otherwise. New companies start with that value.
+- Conversion happens when showing or reading input, never when storing.
+- The database server runs in the time zone of Windows. Its own clock functions are therefore not used for stored values.
+
+**Replaces:** the proposal to set the time zone on the database connection.

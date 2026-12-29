@@ -2,19 +2,19 @@
 
 | | |
 | --- | --- |
-| Status | Updated on 2026-12-29 for decisions 7 and 8 (PHP 8.2, Laravel 12, production database) |
+| Status | Updated on 2026-12-29 for decisions 7 and 9 (PHP 8.2, Laravel 12, MariaDB 10.11.20) |
 | Last updated | 2026-12-29 |
 | Related | [Decision log](DECISION-LOG.md), [PRD](PRD.md), [ERD](DATABASE-ERD.md), [Security](SECURITY.md), [Deployment](WINDOWS-SERVER-DEPLOYMENT.md) |
 
 ## 1. Overview
 
-The LMS is one Laravel application that renders its pages on the server and uses one MariaDB or MySQL database. Business code is grouped by module inside Laravel's standard folders.
+The LMS is one Laravel application that renders its pages on the server and uses one MariaDB database. Business code is grouped by module inside Laravel's standard folders.
 
 ```mermaid
 flowchart LR
     B[Browser] -->|HTTPS| A[Apache in XAMPP on Windows Server]
     A --> P[Laravel 12 on PHP 8.2]
-    P --> D[(Production database)]
+    P --> D[(MariaDB 10.11.20)]
     P --> F[Private file storage]
     P -->|jobs table| W[Queue worker]
     S[Windows Task Scheduler] -->|every minute| C[Laravel scheduler]
@@ -30,7 +30,7 @@ flowchart LR
 | --- | --- | --- |
 | Language | PHP 8.2 | 8.2.37 through XAMPP |
 | Framework | Laravel 12 | 12.78.0 |
-| Database | Same version as production, **not yet known** | SQLite; the local XAMPP has MariaDB 10.11.20 |
+| Database | **MariaDB 10.11.20** in every environment | SQLite; MariaDB 10.11.20 is available in XAMPP |
 | Web server | Apache 2.4 through XAMPP | Apache 2.4.72 through XAMPP |
 | Interface | Blade, Livewire 4, Tailwind CSS 4 | Blade, Tailwind CSS 4 |
 | Small interactions | Alpine.js, as delivered with Livewire | – |
@@ -367,7 +367,7 @@ Video is delivered with HTTP range requests. Each active transfer occupies an Ap
 | --- | --- | --- |
 | PHP | 8.2 | **31 December 2026** (community) |
 | Laravel | 12 | **24 February 2027** |
-| Database | Production's version, not yet known | To be recorded with the version. MariaDB 10.11, the local version, ends on 16 February 2028 |
+| Database | MariaDB 10.11.20 | 16 February 2028 (community) |
 
 The runtime stays on these versions because production provides them. After the dates above, newly found vulnerabilities in PHP or Laravel are no longer fixed for this system. That risk is accepted by decision 7, reduced through [security, section 11](SECURITY.md#11-dependencies-and-supply-chain), and reviewed in the [runtime assessment](IMPLEMENTATION-ROADMAP.md#4-runtime-lifecycle-and-future-compatibility).
 
@@ -394,7 +394,8 @@ These habits cost nothing now and keep a future change small:
 | Enum labels | Stored values never change; labels come from language files |
 | Company content | Stored once as written. Not translated and never placed in language files |
 | Certificates | Use the template's language, not the viewer's |
-| Dates and numbers | Formatted for the language, in the company's time zone |
+| Dates and numbers | Formatted for the language |
+| Time zone | Stored and calculated in UTC. Shown in the company's time zone, or in `config('app.display_timezone')` (`APP_DISPLAY_TIMEZONE`, default `Asia/Jakarta`) where no company applies |
 
 `SetLocale` accepts only `id` and `en`. For Livewire requests, the language is set from the user again and not from the browser.
 
@@ -415,11 +416,11 @@ Tests fail when a key exists in only one language or when a page shows an untran
 | Livewire | Components, plus real update requests for tenant and account checks |
 | Localization | Same keys in both languages |
 | Unit | Marking, progress calculation, due dates, time zones |
-| Database | Migrations and composite keys, on the production database version |
+| Database | Migrations and composite keys, on MariaDB 10.11.20 |
 | Concurrency | Double submission of quizzes, completion and assignments |
 | Manual | Keyboard, screen reader and mobile checks for each new screen |
 
-Database tests run only against `lms_laravel_test` on the same database version as production, protected by the six safeguards in [DATABASE-ERD.md, section 2](DATABASE-ERD.md#2-environments-and-test-isolation). SQLite would hide the foreign key, locking and collation behaviour this design relies on.
+Database tests run only against `lms_laravel_test` on MariaDB 10.11.20, protected by the six safeguards in [DATABASE-ERD.md, section 2](DATABASE-ERD.md#2-environments-and-test-isolation). SQLite would hide the foreign key, locking and collation behaviour this design relies on.
 
 ## 13. Known risks
 
@@ -429,7 +430,7 @@ Database tests run only against `lms_laravel_test` on the same database version 
 | Livewire requests skip a check that pages have | Persistent middleware, scope that fails closed, tests on the real update address |
 | Someone works in the wrong company | Company name always visible, address and session must agree |
 | PHP 8.2 and Laravel 12 lose security support | Mitigations in the security document, runtime assessment with the infrastructure team |
-| Production database differs from development | Read the production version first, one baseline everywhere |
+| Production database is updated without notice | The version is part of the release checks, and the test guard accepts only the baseline |
 | Other sites share the same XAMPP | Settings limited to the LMS site, changes agreed with the infrastructure team |
 | Video exhausts server threads | Size limit, load test, defined exit to object storage |
 | One server is a single point of failure | Tested backups and a documented rebuild |

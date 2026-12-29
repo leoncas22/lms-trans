@@ -2,9 +2,9 @@
 
 | | |
 | --- | --- |
-| Status | Updated on 2026-12-29 for decisions 7 and 8 (PHP 8.2, Laravel 12, production database) |
+| Status | Updated on 2026-12-29 for decisions 7 and 9 (PHP 8.2, Laravel 12, MariaDB 10.11.20) |
 | Last updated | 2026-12-29 |
-| Current phase | Phase 0: decisions made. The security updates are committed locally and not yet merged. Packages and database setup await approval |
+| Current phase | Phase 0: decisions made. The security updates are committed locally and not yet merged. The local databases and test safeguards are in place. Packages await approval |
 | Related | [Decision log](DECISION-LOG.md) |
 
 The phases are in dependency order. They carry no dates, because the team and its availability are not yet known.
@@ -34,7 +34,7 @@ The phases are in dependency order. They carry no dates, because the team and it
 
 ```mermaid
 flowchart TD
-    P0[0 Documentation and decisions] --> U[0.5 Production baseline and safe test database]
+    P0[0 Documentation and decisions] --> U[0.5 Safe development and test databases]
     U --> P1[1 Foundation and tenancy]
     P1 --> P2[2 Companies and people]
     P2 --> P3[3 Courses and materials]
@@ -55,11 +55,32 @@ flowchart TD
 | # | Action | Who | Needed before |
 | --- | --- | --- | --- |
 | E1 | Commit the documentation | Owner | Approved and done on 2026-12-29 |
-| E2 | Merge the security updates and documentation into `main`, and push | Owner | Phase 0.5 |
-| E3 | Read the production versions, with the read-only checks below | Infrastructure team or owner | Baseline |
-| E4 | Agree on the database baseline, and create the development and test databases with their accounts | Owner | Test safeguards |
-| E5 | Add the test safeguards to `phpunit.xml`, `.env.testing` and the code | Owner | Any database test |
-| E6 | Install the Phase 1 packages | Owner | Phase 1 |
+| E2 | Merge the security updates and documentation into `main`, and push | Owner | Phase 1 |
+| E3 | Confirm the production database version | Owner | Done on 2026-12-29: MariaDB 10.11.20 |
+| E4 | Create `lms_laravel`, `lms_laravel_test` and their two accounts in the local XAMPP | Owner | Done on 2026-12-29 |
+| E5 | Change the configuration and add the safeguards (listed below) | Owner | Done on 2026-12-29 |
+| E6 | Run Laravel's three existing migrations, first on the test database, then on `lms_laravel` | Owner | Done on 2026-12-29 |
+| E7 | Install the Phase 1 packages | Owner | Phase 1 |
+
+### Phase 1 database preparation
+
+Steps 2 to 7 were done on 2026-12-29. Steps 8 and 9 are open. The exact settings and code are in [DATABASE-ERD.md, section 2](DATABASE-ERD.md#2-environments-and-test-isolation).
+
+| Step | Action | Changes | Check | Undo |
+| --- | --- | --- | --- | --- |
+| 1 | Back up the local XAMPP databases | Backup file outside the project | The file exists | – |
+| 2 | Add the guard, its tests, the fixed test settings and the block on destructive commands | `app/Support/TestDatabaseGuard.php`, `tests/Unit/TestDatabaseGuardTest.php`, `tests/TestCase.php`, `phpunit.xml`, `AppServiceProvider.php` | All tests pass without a database. Unsafe settings are refused | Restore the files from Git |
+| 3 | The owner runs `database/setup/local-mariadb.sql` in phpMyAdmin | Local MariaDB | Neither account can open the other's database | Remove the four objects by name |
+| 4 | Set the connections | `.env`, `.env.testing` | `php artisan db:show` names the right database in each environment | Restore the previous `.env` |
+| 5 | Check the server from the tests | – | The guard accepts 10.11.20 and `lms_test` | – |
+| 6 | Run the existing migrations on `lms_laravel_test` with `migrate` | Test database | `migrate:status`, engine and collation are right | – |
+| 7 | Run them on `lms_laravel` | Development database | `php artisan migrate:status` | Backup |
+| 8 | Add a test that checks each table's engine, collation and `company_id` | `tests/Feature` | It fails for a deliberately wrong table | Restore from Git |
+| 9 | Set up continuous integration with PHP 8.2 and MariaDB 10.11.20 | Workflow file | A run on a branch passes | Remove the file |
+
+Step 2 comes before the databases exist, so there is no moment in which a test could reach the development database. Step 9 needs a push and therefore E2.
+
+**Stop and report** if a database or account with one of these names already exists, the server is not 10.11.20, the test account can see another database, or a step would change XAMPP's own configuration files.
 
 ### Dependency security updates
 
@@ -99,11 +120,7 @@ The measures for this period are in [security, section 11](SECURITY.md#11-depend
 
 ### Read the production versions
 
-Run on the production server. All of these only display information:
-
-```powershell
-& "C:\xampp\mysql\bin\mysqld.exe" --version
-```
+The database version is confirmed as MariaDB 10.11.20. The exact PHP version, its extensions and the Apache version are still to be recorded. These commands only display information:
 
 ```powershell
 & "C:\xampp\php\php.exe" -v
@@ -231,11 +248,11 @@ No package is proposed for roles and permissions, tenancy, translations, audit l
 
 **Delivers:** the documents in this folder, `CLAUDE.md` and the decision log.
 
-### Phase 0.5: Production baseline and safe test database
+### Phase 0.5: Safe development and test databases
 
-**Delivers:** the recorded production versions, the agreed database baseline, the committed security updates, the test safeguards, and continuous integration with PHP 8.2 and the baseline database.
+**Delivers:** the database preparation in section 3, and the recorded PHP extensions of production.
 
-**Exit:** PHP, extensions and database on production are known, and development uses the same series. `composer audit` and `npm audit` are clean. The guard refuses every unsafe configuration, and the test account cannot open the development database.
+**Exit:** development and tests run on MariaDB 10.11.20 in separate databases with separate accounts. The PHP extensions on production are known. `composer audit` and `npm audit` are clean. The guard refuses every unsafe configuration, and the test account cannot open the development database.
 
 ### Phase 1: Foundation and tenancy
 
@@ -334,7 +351,7 @@ Phases 0.5 to 5, the reports RPT-1 and RPT-2, the reminders NTF-2 to NTF-4, and 
 | --- | --- | --- |
 | PHP 8.2 loses security support on 31 December 2026 | New vulnerabilities in PHP stay open | Measures in the security document, runtime assessment |
 | Laravel 12 loses security support on 24 February 2027 | New vulnerabilities in the framework stay open | The same, and strict review of findings |
-| The production database differs from development | Migrations fail at launch | Read the version first, one baseline |
+| The production database is not empty, or accounts are limited | Migrations fail or affect other data | Clarify with the infrastructure team before the first release |
 | Production XAMPP is shared or cannot be changed | Extensions or settings are missing | Clarify with the infrastructure team in Phase 0.5 |
 | A destructive test reaches real data | Loss of data | Six safeguards, separate accounts |
 | Livewire updates skip a tenant check | Data leak | Persistent middleware, tests on the real update address in Phase 1 |

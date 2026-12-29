@@ -14,12 +14,12 @@ The architecture decisions of 2026-12-29 are approved. No LMS module, migration 
 | --- | --- | --- |
 | PHP | **8.2** | 8.2 through XAMPP |
 | Laravel | **12** | 12 |
-| Database | Same version as production, **not yet known** | SQLite |
+| Database | **MariaDB 10.11.20**, the same in development, tests and production | MariaDB 10.11.20 through XAMPP |
 | Interface | Blade, Livewire 4 with its Alpine.js, Tailwind CSS 4, Vite | Blade, Tailwind CSS 4, Vite |
 
 **Do not upgrade to PHP 8.3 or later or to Laravel 13, and do not add anything that needs them.** The production server provides XAMPP with PHP 8.2 and decides what is compatible. Security support ends on 31 December 2026 for PHP 8.2 and on 24 February 2027 for Laravel 12. This is a known, accepted risk, and not a reason to start an upgrade.
 
-New packages and the database setup are planned but not approved to run. Do not start them until the owner says so. Check [docs/IMPLEMENTATION-ROADMAP.md](docs/IMPLEMENTATION-ROADMAP.md) for the current phase, and do not build ahead of it.
+New packages are planned but not approved. The local databases exist and hold only Laravel's default tables. Do not go beyond that until the owner says so. Check [docs/IMPLEMENTATION-ROADMAP.md](docs/IMPLEMENTATION-ROADMAP.md) for the current phase, and do not build ahead of it.
 
 ## Read before you work
 
@@ -49,7 +49,7 @@ If code and a document disagree, say so and fix one of them in the same change.
 9. **Every new tenant-facing endpoint ships with a cross-company test** that expects 404 for another company's record, including for a person who belongs to both companies.
 10. **Roles belong to a membership, not to a user.** Tenant records point to `company_membership_id`. Platform roles are separate.
 11. **Livewire updates skip page middleware** unless it is registered as persistent. Account, company and language checks must be. `Livewire::test()` does not cover this, so test the real update address.
-12. **Tests may only touch `lms_laravel_test`.** Never weaken the test database guard, and never run `migrate:fresh`, `migrate:refresh`, `migrate:reset` or `db:wipe` on another database.
+12. **Tests may only touch `lms_laravel_test`,** with the account `lms_test`. Development uses `lms_laravel`. Never use production credentials outside the server. Never weaken the test database guard, and never run `migrate:fresh`, `migrate:refresh`, `migrate:reset` or `db:wipe` on another database.
 
 ## This repository is public
 
@@ -62,8 +62,8 @@ If code and a document disagree, say so and fix one of them in the same change.
 
 - Code must run on **PHP 8.2**. Do not use typed class constants, `#[\Override]`, `json_validate()`, property hooks or other features from PHP 8.3 onwards.
 - Before adding or updating a package, check that the version supports PHP 8.2 and Laravel 12. Never use `--ignore-platform-reqs`.
-- Database: the baseline is the production server's version, which nobody has read yet. Do not assume MariaDB 11.4 or the local XAMPP version. Follow the portability rules in [docs/DATABASE-ERD.md](docs/DATABASE-ERD.md). Local `.env` currently uses SQLite, which is acceptable for the skeleton only. SQLite does not reproduce the foreign keys, column types, locking or collation of MariaDB or MySQL, so verify every migration and tenant test on the baseline version.
-- `phpunit.xml` does not currently override the database, so tests use whatever `.env` points to. Do not write or run any test with `RefreshDatabase` until the six safeguards in [docs/DATABASE-ERD.md](docs/DATABASE-ERD.md) are in place. It would wipe the development database.
+- Database: **MariaDB 10.11.20** through the `mariadb` connection. Do not install another version or use features that 10.11 lacks. Follow the compatibility rules in [docs/DATABASE-ERD.md](docs/DATABASE-ERD.md). Do not use SQLite for development or tests. It does not reproduce the foreign keys, column types, locking or collation of MariaDB, so verify every migration and tenant test on MariaDB 10.11.20.
+- Tests extend `Tests\TestCase`, which runs `App\Support\TestDatabaseGuard`. They need `.env.testing`. If the guard stops a run, fix the environment, never the guard.
 - XAMPP and its database belong to other work too. Do not change, upgrade or overwrite them, and do not install a second database, without approval.
 - The production host is Windows. Do not depend on `pcntl`, Horizon, Unix sockets, symlinks created by the web process, or shell pipelines.
 
@@ -72,7 +72,7 @@ If code and a document disagree, say so and fix one of them in the same change.
 - Controllers stay thin: a form request validates, a policy authorizes, an action class in `app/Actions/<Module>` does the work.
 - Enum cases are TitleCase and stored values are upper snake case: `CompanyRole::CompanyAdmin` stores `COMPANY_ADMIN`.
 - URLs use `public_id` (ULID), never the numeric key.
-- Store timestamps in UTC and display them in the company's time zone.
+- Store timestamps in UTC, and keep `app.timezone` at UTC. Display them in the company's time zone, or in `config('app.display_timezone')` where no company applies. Do not use `NOW()` or `useCurrent()` for stored values.
 - Indonesian (`id`) is the default language and English (`en`) the alternative. All interface text comes from `lang/id` and `lang/en`, with the same keys in both. Company content is stored as written.
 - Alpine.js comes with Livewire. Do not install it separately.
 - Colours, spacing and radii come from design tokens. No raw hex values in Blade files.

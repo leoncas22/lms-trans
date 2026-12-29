@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Updated on 2026-12-29 for decisions 7 and 8 (PHP 8.2, Laravel 12, production database) |
+| Status | Updated on 2026-12-29 for decisions 7 and 9 (PHP 8.2, Laravel 12, MariaDB 10.11.20) |
 | Last updated | 2026-12-29 |
 | Related | [Decision log](DECISION-LOG.md), [Architecture](ARCHITECTURE.md), [Roles](ROLES-AND-PERMISSIONS.md), [Roadmap](IMPLEMENTATION-ROADMAP.md) |
 
@@ -303,12 +303,12 @@ Reports filter by date, department, position and status, and export to CSV. Larg
 | A9 | Scale, availability and recovery targets are as in section 6. | Affects server size, backups and hosting cost. |
 | A10 | *Resolved by decision 6: Indonesian first, English second.* | – |
 | A11 | Training records are kept while the company is a customer, plus 5 years for audit entries. | Legal retention rules in the operating country decide this. Needs legal advice. |
-| A12 | New companies start with the time zone `Asia/Jakarta`. | Settings change only. |
+| A12 | *Resolved by decision 10: `Asia/Jakarta` is the default for display and for new companies.* Moments are stored in UTC. | – |
 
 ### Fixed constraints
 
 These are decided and are not assumptions:
 
 - Production is an existing Windows Server with XAMPP and PHP 8.2. The system runs on PHP 8.2 and Laravel 12.
-- The database version follows production and has not been read yet.
+- The database is MariaDB 10.11.20 in development, tests and production. Production uses the existing database configured by the infrastructure team.
 - Community security support ends on 31 December 2026 for PHP 8.2 and on 24 February 2027 for Laravel 12. A launch after these dates runs on unsupported versions unless the runtime changes. The [security document](SECURITY.md#11-dependencies-and-supply-chain) lists the measures.

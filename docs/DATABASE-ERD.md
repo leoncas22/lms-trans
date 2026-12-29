@@ -2,139 +2,153 @@
 
 | | |
 | --- | --- |
-| Status | Updated on 2026-12-29 for decisions 7 and 8 (PHP 8.2, Laravel 12, production database). No LMS migrations exist yet. |
+| Status | Updated on 2026-12-29 for decisions 7 and 9 (PHP 8.2, Laravel 12, MariaDB 10.11.20). No LMS migrations exist yet. |
 | Last updated | 2026-12-29 |
-| Target | The production server's MariaDB or MySQL version (**not yet known**), InnoDB, `utf8mb4` |
+| Target | **MariaDB 10.11.20**, InnoDB, `utf8mb4` |
 | Related | [Decision log](DECISION-LOG.md), [Architecture](ARCHITECTURE.md), [PRD](PRD.md) |
 
 ## 1. Database baseline
 
-The production server decides the version ([decision 8](DECISION-LOG.md#decision-8-database-baseline-follows-production)). Development and tests then use the same release series.
+**MariaDB 10.11.20** is the baseline for development, automated tests and production ([decision 9](DECISION-LOG.md#decision-9-mariadb-101120-is-the-database-baseline)). The owner confirmed this version for the production server on 2026-12-29, and the development XAMPP has the same one. Community support for MariaDB 10.11 ends on 16 February 2028.
 
-| Item | State |
+- Use Laravel's `mariadb` connection.
+- Do not install another database, and do not change the XAMPP installation.
+- If production receives another version, including a patch release, update the baseline here, in the test guard and in the decision log together.
+
+### Compatibility rules
+
+| Topic | Rule for MariaDB 10.11 |
 | --- | --- |
-| Production | **Unknown.** Must be read on the server |
-| Development machine | XAMPP with MariaDB 10.11.20, not running. This says nothing about production |
-| Active connection today | SQLite, for the skeleton only |
-| Test database | Planned: `lms_laravel_test` with its own account |
-
-### Read the production version
-
-This prints the version of the server program and changes nothing. It needs no password and does not start or stop the database. Adjust the path if XAMPP is installed elsewhere:
-
-```powershell
-& "C:\xampp\mysql\bin\mysqld.exe" --version
-```
-
-The output names the product (MariaDB or MySQL) and the version. If the server also runs a database outside XAMPP, ask the infrastructure team which one the LMS will use. Record only the product and version here, never the host.
-
-### After the version is known
-
-| Production has | Then |
-| --- | --- |
-| MariaDB 10.11 | The development XAMPP already has the same series and can be used, with approval to create the databases and accounts |
-| Another MariaDB version | Decide with the owner how development and tests get the same series. Nothing is installed without approval |
-| MySQL | Use the `mysql` connection, and review the triggers, collation and dump commands |
-| A version without security support | Record it as a risk for the infrastructure team |
-
-### Rules until then
-
-- Laravel 12 needs at least MariaDB 10.3 or MySQL 5.7.
-- Use only features common to these versions: InnoDB, composite foreign keys, simple `BEFORE` triggers, `utf8mb4_unicode_ci`.
-- Do not use Laravel's `uuid` column type. It creates a different column type from MariaDB 10.7 onwards. Public identifiers are ULIDs in `char(26)`.
-- Do not rely on `CHECK` constraints or on functions for JSON columns.
-- The database queue works on all of them. Before MariaDB 10.6 or MySQL 8.0.1 it cannot skip locked rows, so several workers wait for each other.
-
-### Accounts
-
-Creating these on an existing XAMPP database changes that installation, so it needs approval first.
-
-### Accounts
-
-```sql
-CREATE DATABASE lms_laravel CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE DATABASE lms_laravel_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-
-CREATE USER 'lms_dev'@'127.0.0.1' IDENTIFIED BY '<development password>';
-GRANT ALL PRIVILEGES ON `lms\_laravel`.* TO 'lms_dev'@'127.0.0.1';
-
-CREATE USER 'lms_test'@'127.0.0.1' IDENTIFIED BY '<different test password>';
-GRANT ALL PRIVILEGES ON `lms\_laravel\_test`.* TO 'lms_test'@'127.0.0.1';
-```
-
-In a database grant, an unescaped underscore matches any character, so it is escaped here. The application never uses `root`. Production uses the separate accounts in the [deployment guide](WINDOWS-SERVER-DEPLOYMENT.md).
-
-There is no LMS data in SQLite to move. Keep the SQLite file until the change has been accepted.
-
-### Development backup and restore
-
-```powershell
-& "C:\xampp\mysql\bin\mysqldump.exe" --host=127.0.0.1 --port=3306 --user=lms_dev --password --single-transaction --hex-blob --result-file="D:\backups\lms_laravel.sql" lms_laravel
-```
-
-To test a restore, load the file into a new, empty database such as `lms_laravel_restore`, never over the original. In the MariaDB client, run `SOURCE D:/backups/lms_laravel.sql;`. Backups stay outside the repository. Production backup and recovery are in the deployment guide.
+| Engine | InnoDB for every table, for foreign keys and transactions |
+| Collation | `utf8mb4_unicode_ci`, set on the database and the connection. Do not rely on the server's default, which can differ |
+| Strict mode | XAMPP's own default is not strict. Laravel's connection switches strict mode on (`'strict' => true`), so keep that setting. SQL typed in phpMyAdmin is **not** strict |
+| Time zone | Laravel works in UTC and writes every moment itself. The database server uses the time zone of Windows, so never use `NOW()`, `CURRENT_TIMESTAMP` or `useCurrent()` for a stored value. Conversion happens only for display ([decision 10](DECISION-LOG.md#decision-10-utc-inside-asiajakarta-for-display)) |
+| Moments in time | `dateTime`. The `timestamp` type ends in 2038 in this version |
+| JSON | Stored as text. Use Laravel's JSON methods, not the `->` operators in raw SQL. No indexes on JSON expressions |
+| Public identifiers | ULID in `char(26)`, not the `uuid` column type or newer UUID functions |
+| Bulk deletes | No `DELETE` with `JOIN` and `ORDER BY` or `LIMIT` |
+| Queue | Row locking with `SKIP LOCKED` works, so several workers are possible |
+| Large values | XAMPP allows 1 MB for each statement (`max_allowed_packet`). Keep lesson text and snapshots well below that. Files are never stored in the database |
+| Schema changes | Each one is committed immediately and cannot be rolled back by a transaction. Keep migrations small |
+| Table names | Lower case, because Windows ignores case and Linux test servers do not |
 
 ## 2. Environments and test isolation
-
-**Problem:** the database lines in `phpunit.xml` are commented out, so tests use the database in `.env`. `RefreshDatabase` starts by dropping every table. This must be corrected before Phase 1.
 
 | Environment | Database | Account | Settings from |
 | --- | --- | --- | --- |
 | Development | `lms_laravel` | `lms_dev` | `.env` |
-| Tests | `lms_laravel_test` | `lms_test` | `phpunit.xml` and untracked `.env.testing` |
-| Continuous integration | `lms_laravel_test` in a temporary server of the baseline version | Temporary | Pipeline settings |
-| Production | Server only | `lms_app`, `lms_migrate` | Server's `.env` |
+| Tests | `lms_laravel_test` | `lms_test`, no rights elsewhere | `phpunit.xml` and untracked `.env.testing` |
+| Continuous integration | `lms_laravel_test` in a temporary MariaDB 10.11.20 | Temporary | Pipeline settings, no production secrets |
+| Production | Existing database from the infrastructure team | From the infrastructure team | `.env` on the server only |
 
-Six independent safeguards are planned. A mistake in one must not be enough to lose data.
+```mermaid
+flowchart LR
+    subgraph PC[Development computer]
+        APP[Application] -->|lms_dev| DEV[(lms_laravel)]
+        T[Automated tests] --> G{Guard}
+        G -->|safe: lms_test| TEST[(lms_laravel_test)]
+        G -->|anything else| STOP[Run stops]
+    end
+    subgraph SRV[Production server]
+        PAPP[Application] --> PROD[(Production database)]
+    end
+```
+
+Development and production have no connection to each other. Production credentials never leave the server and the infrastructure team's password store.
+
+**Why:** `RefreshDatabase` starts by dropping every table of the database it is connected to. The safeguards below make sure that this can only be the test database.
+
+**State on 2026-12-29:** the databases, accounts and safeguards are in place. Both databases hold Laravel's three default migrations. [DatabaseIsolationTest](../tests/Feature/DatabaseIsolationTest.php) checks the live server and the limits of `lms_test`.
+
+### Accounts
+
+The owner runs [local-mariadb.sql](../database/setup/local-mariadb.sql) once in phpMyAdmin. The file creates both databases with `utf8mb4_unicode_ci` and both accounts, limited to `127.0.0.1`. It contains placeholders only.
+
+**Never type a password into that file**, because Git tracks it. Replace the placeholders in phpMyAdmin's text box. The passwords are then kept only in `.env` (`lms_dev`) and `.env.testing` (`lms_test`), which Git ignores.
+
+- In a grant, an unescaped underscore matches any character, so it is escaped here.
+- There is no `IF NOT EXISTS` on purpose. If a name already exists, the command fails and somebody looks at it first.
+- `ALL PRIVILEGES` applies only inside the named database. Neither account has global rights or `GRANT OPTION`.
+- MariaDB lets every account use its empty `test` database. The LMS never uses it.
+- The application and the tests never use `root`.
+
+After that, and before any migration, these points are checked with read-only commands:
+
+- Both accounts reach only their own database, on MariaDB 10.11.20.
+- `lms_test` cannot open `lms_laravel`, and `lms_dev` cannot open `lms_laravel_test`.
+- Both databases are empty.
+
+**Undo:** the administrator removes the two databases and two accounts by name. Make a backup of `lms_laravel` first if it is in use.
+
+### Connection settings
+
+`config/database.php` stays unchanged. It has one `mariadb` connection, and each environment supplies its own values, so no code chooses between databases.
+
+`.env` for development:
+
+```ini
+DB_CONNECTION=mariadb
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=lms_laravel
+DB_USERNAME=lms_dev
+DB_PASSWORD=
+```
+
+`.env.testing`, which Git ignores. Generate its `APP_KEY` separately with `php artisan key:generate --show`:
+
+```ini
+APP_ENV=testing
+APP_KEY=
+DB_CONNECTION=mariadb
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=lms_laravel_test
+DB_USERNAME=lms_test
+DB_PASSWORD=
+```
+
+There is no LMS data in SQLite to move. Keep the SQLite file until the change has been accepted.
 
 ### Safeguard 1: Separate accounts
 
-`lms_test` has rights on `lms_laravel_test` only. Even a wrongly configured test cannot reach the development database. This is the strongest safeguard, because it does not depend on the application's code.
+`lms_test` has rights on `lms_laravel_test` only. Even a wrongly configured test cannot reach the development database. This is the strongest safeguard, because the database server enforces it and not the application's code.
 
 ### Safeguard 2: Fixed test settings
 
-`phpunit.xml` forces the values that decide where tests run. `force` makes them win over variables set in the terminal. `DB_URL` is emptied because it would otherwise override the other settings.
-
-The connection is `mariadb` unless production turns out to use MySQL.
+`phpunit.xml` forces the values that decide where tests run. Each value is needed **twice**. Laravel reads `$_SERVER` first, and `<env>` does not change it. With `<env>` alone, a variable set in the terminal wins.
 
 ```xml
 <env name="APP_ENV" value="testing" force="true"/>
+<server name="APP_ENV" value="testing" force="true"/>
 <env name="DB_CONNECTION" value="mariadb" force="true"/>
+<server name="DB_CONNECTION" value="mariadb" force="true"/>
 <env name="DB_URL" value="" force="true"/>
+<server name="DB_URL" value="" force="true"/>
 <env name="DB_HOST" value="127.0.0.1" force="true"/>
+<server name="DB_HOST" value="127.0.0.1" force="true"/>
+<env name="DB_PORT" value="3306" force="true"/>
+<server name="DB_PORT" value="3306" force="true"/>
 <env name="DB_DATABASE" value="lms_laravel_test" force="true"/>
+<server name="DB_DATABASE" value="lms_laravel_test" force="true"/>
 <env name="DB_USERNAME" value="lms_test" force="true"/>
+<server name="DB_USERNAME" value="lms_test" force="true"/>
 ```
 
-The port and password come from `.env.testing`, which Git already ignores. That file also needs its own `APP_KEY`.
+Only the password and `APP_KEY` come from `.env.testing`. Without that file the guard refuses to start, so the tests never load the development or production password.
 
 ### Safeguard 3: Check before any test touches the database
 
-Laravel creates the application before it runs `RefreshDatabase`. A check at that point stops the run in time:
+[TestDatabaseGuard](../app/Support/TestDatabaseGuard.php) holds the expected values. [TestCase](../tests/TestCase.php) checks the settings each time a test starts the application. Before the first test that uses a database trait, such as `RefreshDatabase`, it also asks the server.
 
-```php
-abstract class TestCase extends BaseTestCase
-{
-    public function createApplication(): Application
-    {
-        $app = parent::createApplication();
+Two different things are checked:
 
-        TestDatabaseGuard::assertSafe($app);
+| Check | When | Refuses |
+| --- | --- | --- |
+| Settings | Before every test | Wrong environment, `.env.testing` not loaded, cached configuration, `DB_URL`, SQLite or MySQL, other host, port, database or account |
+| Server | Once for each run, before the first database test | Another database, account or port, any version except 10.11.20, an account that can see other databases |
 
-        return $app;
-    }
-}
-```
-
-`TestDatabaseGuard` throws an exception unless all of these are true:
-
-- the environment is `testing`;
-- configuration is **not** cached, because a cached configuration ignores `phpunit.xml`;
-- the default connection is the baseline's (`mariadb`, or `mysql` if production uses MySQL), with no `url` setting;
-- the database is exactly `lms_laravel_test`, not merely a name containing "test";
-- the host is `127.0.0.1`.
-
-Before the first database test of a run, it also asks the server for `DATABASE()` and `VERSION()`. The name must match, and the product and release series must be the recorded baseline.
+Every test class must extend `Tests\TestCase`. A test that extends PHPUnit's own class does not start Laravel and has no database.
 
 ### Safeguard 4: Destructive commands blocked elsewhere
 
@@ -143,24 +157,62 @@ Before the first database test of a run, it also asks the server for `DATABASE()
 DB::prohibitDestructiveCommands(! TestDatabaseGuard::isSafe($this->app));
 ```
 
-This blocks `migrate:fresh`, `migrate:refresh`, `migrate:reset`, `migrate:rollback` and `db:wipe` in development and production. Rollbacks are practised on the test database. It does not block `migrate`, or destructive SQL written by hand.
+This blocks `migrate:fresh`, `migrate:refresh`, `migrate:reset`, `migrate:rollback` and `db:wipe` in development and production, even with `--force`. It does not block `migrate`, or destructive SQL written by hand. Those are covered by the migration rules below and by backups.
 
 ### Safeguard 5: No tests in production
 
-The release package contains neither the `tests` folder nor development dependencies. The production server has no test account and no test database.
+The release package contains neither the `tests` folder nor development dependencies. The production server has no test account and no test database. Production credentials are never copied to a development computer or to continuous integration.
 
 ### Safeguard 6: Tests of the safeguards
 
-Unit tests give the guard unsafe settings (wrong name, wrong environment, cached configuration, `DB_URL` set, SQLite) and expect it to refuse each one. They do not need a database.
+[TestDatabaseGuardTest](../tests/Unit/TestDatabaseGuardTest.php) gives the guard unsafe settings and server answers, and expects it to refuse each one: SQLite, MySQL, the development database, a similar name, `DB_URL`, another host, `root`, other environments, other versions, and an account that sees more than its own database. It also runs each destructive command with unsafe settings and expects "prohibited". It needs no database.
 
-### Order of introduction
+### Migration rules
 
-1. Record the production version, agree on the baseline, and with approval create both databases and accounts.
-2. Add safeguards 2, 3, 4 and 6. Run the guard tests, which use no database.
-3. As `lms_test`, confirm that `USE lms_laravel` is refused.
-4. Only then run the first migration, against `lms_laravel_test`.
+1. Write the migration with a working `down()`.
+2. Read the SQL first with `php artisan migrate --pretend`.
+3. Run it on `lms_laravel_test`, forwards and backwards:
+
+```powershell
+php artisan migrate:fresh --env=testing
+```
+
+```powershell
+php artisan migrate:rollback --env=testing
+```
+
+4. Run the tests. One of them checks that every table uses InnoDB and `utf8mb4_unicode_ci`, and that every company-owned table has a non-null `company_id`.
+5. Back up `lms_laravel`, then run `php artisan migrate`. Rollback is blocked there, so correct a mistake with a new migration or restore the backup.
+6. Never edit a migration that has run in production. Removing a column or table needs the owner's approval and happens one release after the code stops using it.
+7. Production migrations follow the [deployment guide](WINDOWS-SERVER-DEPLOYMENT.md#7-release-procedure): backup first, then the migration account, never automatically.
+
+### Development backup and restore
+
+Back up before each migration and before any manual change:
+
+```powershell
+& "C:\xampp\mysql\bin\mysqldump.exe" --host=127.0.0.1 --port=3306 --user=lms_dev --password --single-transaction --triggers --hex-blob --result-file="D:\backups\lms_laravel.sql" lms_laravel
+```
+
+To restore:
+
+1. The administrator creates an empty database `lms_laravel_restore` and gives `lms_dev` rights on it.
+2. Open the client. It asks for the password:
+
+```powershell
+& "C:\xampp\mysql\bin\mysql.exe" --host=127.0.0.1 --port=3306 --user=lms_dev --password --default-character-set=utf8mb4 lms_laravel_restore
+```
+
+3. Run `SOURCE D:/backups/lms_laravel.sql;` and compare the tables and row counts.
+4. Only then decide whether to use the restored copy. Never load a dump over the original as a first step.
+
+Backups stay outside the repository. The test database needs no backup, because each run can rebuild it. Production backup and recovery are in the [deployment guide](WINDOWS-SERVER-DEPLOYMENT.md#9-backup-and-recovery).
+
+### Parallel tests
 
 Parallel tests create further databases with a suffix. They stay switched off until the account rights and the guard are extended deliberately.
+
+The order of the setup and the approvals are in the [roadmap, section 3](IMPLEMENTATION-ROADMAP.md#3-approvals-still-needed).
 
 ## 3. Conventions
 
@@ -177,7 +229,6 @@ Parallel tests create further databases with a suffix. They stay switched off un
 | Language | Company content is stored once, as written. Interface text is never stored in the database |
 | Deletion | `RESTRICT` by default. Records are archived or deactivated, not deleted |
 | Collation | `utf8mb4_unicode_ci`, set explicitly on every server and connection |
-| Bulk deletes | No `DELETE` with `JOIN` and `ORDER BY` or `LIMIT`. Support differs between database versions and Laravel versions |
 | Index names | Set explicitly when the generated name would exceed 64 characters |
 
 ### Composite tenant keys

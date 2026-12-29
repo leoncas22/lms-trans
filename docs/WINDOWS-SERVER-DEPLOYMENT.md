@@ -21,7 +21,7 @@ All names here are placeholders: `lms.example.com`, `D:\apps\lms`, `lms_app`. Th
 | Apache | 2.4, as included in XAMPP | – |
 | PHP | **8.2**, 64-bit, Thread Safe, as included in XAMPP | Community security support ends on **31 December 2026** |
 | Laravel | **12** | Security support ends on **24 February 2027** |
-| Database | **Unknown until read on the server** | Decides the version for development and tests |
+| Database | **MariaDB 10.11.20**, already installed | Confirmed on 2026-12-29. Same version in development and tests. Community support ends on 16 February 2028 |
 
 The end of support is an accepted risk with measures in [SECURITY.md, section 11](SECURITY.md#11-dependencies-and-supply-chain).
 
@@ -51,7 +51,7 @@ These commands only display information. Record the results in private notes, an
 Get-Service | Where-Object { $_.Name -match 'apache|mysql|maria' }
 ```
 
-Continue only if PHP reports version 8.2 and `ZTS`, which means Thread Safe.
+Continue only if PHP reports version 8.2 and `ZTS`, which means Thread Safe, and the database reports 10.11.20. If the database version has changed, update the baseline first.
 
 ### How PHP runs
 
@@ -200,31 +200,34 @@ By default the service runs as `LocalSystem`, which has far more rights than it 
 
 ### 3.5 Database
 
-1. Use the database that production already has. Do not upgrade it, replace it or install a second one without approval. Confirm its version first (section 1).
+1. Use the existing MariaDB 10.11.20 and the database that the infrastructure team has configured. Do not upgrade it, replace it or install a second one.
 2. Check these settings with the infrastructure team. In XAMPP they are in `C:\xampp\mysql\bin\my.ini` and apply to every database on the server:
 
 | Setting | Wanted | If it cannot be changed |
 | --- | --- | --- |
 | `bind-address` | `127.0.0.1` | Close port 3306 in the firewall |
 | Character set and collation | `utf8mb4`, `utf8mb4_unicode_ci` | Set for the LMS database below, and in Laravel's connection |
-| Time zone | `+00:00` | Set `timezone` for Laravel's connection |
+| Time zone | Any | Nothing to do. Laravel stores UTC and does not use the database clock |
 | `innodb_buffer_pool_size` | As large as the server's memory allows beside the other services | Expect slower reports |
+| `max_allowed_packet` | `16M` | Texts and snapshots above about 1 MB fail with XAMPP's default |
 | `slow_query_log` | On, 1 second | – |
 
-3. Create the database and accounts. Replace the passwords when you run it, and do not save the result in a file:
+3. Agree on the database and accounts with the infrastructure team. They choose the real names and passwords. This guide uses `lms`, `lms_app`, `lms_migrate` and `lms_backup` as placeholders:
 
-```sql
-CREATE DATABASE lms CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+| Account | Used by | Rights on the LMS database only |
+| --- | --- | --- |
+| `lms_app` | Website, queue worker, scheduler | `SELECT`, `INSERT`, `UPDATE`, `DELETE` |
+| `lms_migrate` | Migrations during a release | `lms_app`'s rights, and `CREATE`, `ALTER`, `DROP`, `INDEX`, `REFERENCES`, `TRIGGER` |
+| `lms_backup` | Backup task | `SELECT`, `SHOW VIEW`, `TRIGGER`, `LOCK TABLES` |
 
-CREATE USER 'lms_app'@'127.0.0.1' IDENTIFIED BY '<app password>';
-GRANT SELECT, INSERT, UPDATE, DELETE ON lms.* TO 'lms_app'@'127.0.0.1';
+Before the first migration, confirm with the infrastructure team:
 
-CREATE USER 'lms_migrate'@'127.0.0.1' IDENTIFIED BY '<migration password>';
-GRANT ALL PRIVILEGES ON lms.* TO 'lms_migrate'@'127.0.0.1';
+- [ ] The database is meant for the LMS alone. **If it already contains tables, stop.** Nothing may be migrated into it until everyone knows what they are.
+- [ ] It uses `utf8mb4` and `utf8mb4_unicode_ci`.
+- [ ] The accounts have no rights on other databases, and none of them is `root`.
+- [ ] A backup exists, and a restore has been tried.
 
-CREATE USER 'lms_backup'@'127.0.0.1' IDENTIFIED BY '<backup password>';
-GRANT SELECT, SHOW VIEW, TRIGGER, EVENT, LOCK TABLES ON lms.* TO 'lms_backup'@'127.0.0.1';
-```
+If the infrastructure team can provide only one account, the website could also change the table structure and remove the audit triggers. Record that as a risk with the owner.
 
 The website cannot change the table structure, because only `lms_migrate` can do that. For the same reason it cannot remove the triggers that protect the audit log.
 
@@ -245,6 +248,7 @@ APP_URL=https://lms.example.com
 
 APP_LOCALE=id
 APP_FALLBACK_LOCALE=en
+APP_DISPLAY_TIMEZONE=Asia/Jakarta
 
 LOG_CHANNEL=stack
 LOG_STACK=daily
@@ -276,7 +280,7 @@ MAIL_FROM_ADDRESS=
 MAIL_FROM_NAME="${APP_NAME}"
 ```
 
-- Use `DB_CONNECTION=mysql` if the server turns out to run MySQL, and the port that its database really uses.
+- Use the database name, account and port from the infrastructure team. These values stay on the server.
 - Generate `APP_KEY` once with `php artisan key:generate --show`, and store a copy in the password manager. Never generate a new key during a release.
 - **Always cache the configuration in production.** With PHP as an Apache module, several threads share one process, and reading `.env` during requests is not thread-safe. A cached configuration avoids this.
 
@@ -546,7 +550,8 @@ Use `--result-file` and not `>`, because PowerShell can change the text encoding
 
 Keep the answers in private notes, not here:
 
-- **Database product and version, and exact PHP 8.2 and XAMPP versions**
+- **Database name, port and accounts, and whether the database is empty and used by the LMS alone**
+- Exact PHP 8.2 and XAMPP versions, and the enabled PHP extensions
 - Which other sites use the same XAMPP, and who approves changes to it
 - Windows Server version, size, and whether it belongs to a domain
 - Whether users reach it from the internet or only the internal network

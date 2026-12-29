@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Updated on 2026-12-29 for decisions 7 and 8 (PHP 8.2, Laravel 12, production database) |
+| Status | Updated on 2026-12-29 for decisions 7 and 9 (PHP 8.2, Laravel 12, MariaDB 10.11.20) |
 | Last updated | 2026-12-29 |
 | Related | [Decision log](DECISION-LOG.md), [Architecture](ARCHITECTURE.md), [Roles](ROLES-AND-PERMISSIONS.md), [Deployment](WINDOWS-SERVER-DEPLOYMENT.md) |
 
@@ -205,7 +205,19 @@ Files such as `AGENTS.md`, `CLAUDE.md`, `.mcp.json`, `boost.json` and `.claude/s
 
 ### Test databases
 
-Automated tests may only use `lms_laravel_test`, with an account that has no rights elsewhere. The safeguards in [DATABASE-ERD.md, section 2](DATABASE-ERD.md#2-environments-and-test-isolation) are mandatory. Never copy production data into development or test databases.
+| ID | Requirement |
+| --- | --- |
+| TDB-1 | Development, tests and production use separate databases and separate accounts. |
+| TDB-2 | The test account has rights on `lms_laravel_test` only, and no global rights. |
+| TDB-3 | Tests never use production credentials. These exist only on the server and in the infrastructure team's password store. |
+| TDB-4 | A guard stops the run unless environment, connection, host, database, account and server version are the expected ones. |
+| TDB-5 | Commands that reset a database are blocked everywhere except the test database. |
+| TDB-6 | Passwords for development and tests differ, are generated, and exist only in untracked files. |
+| TDB-7 | Production data is never copied into development or test databases. |
+
+The design is in [DATABASE-ERD.md, section 2](DATABASE-ERD.md#2-environments-and-test-isolation).
+
+A development computer's database should listen on `127.0.0.1` only, and its administrator account needs a password. XAMPP's defaults do not ensure either.
 
 ## 11. Dependencies and supply chain
 
@@ -263,7 +275,7 @@ Report vulnerabilities privately through GitHub's private vulnerability reportin
 
 ## 14. Release checklist
 
-- [ ] All cross-company tests pass on the production database version, including people with two companies and real Livewire updates
+- [ ] All cross-company tests pass on MariaDB 10.11.20, including people with two companies and real Livewire updates
 - [ ] All break-glass tests pass, and audit entries cannot be changed
 - [ ] The test database guard refuses every unsafe configuration
 - [ ] Every route has a policy check or is on the reviewed public list
