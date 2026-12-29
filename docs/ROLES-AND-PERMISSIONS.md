@@ -141,6 +141,7 @@ Edit own name, email, password, two-factor settings and language; list own compa
 | --- | --- |
 | Create, edit, suspend, reactivate or archive a company | Yes |
 | Lock an account, including a company's last active administrator | Yes, with a reason and two confirmations. Not their own account |
+| Change an administrative lock into a security lock | Yes, with a reason, while the account is locked. Not their own account, and never the other way (`UserPolicy::escalateLock`) |
 | Invite, suspend, reactivate or revoke a company's administrators | Yes. An account with a platform role cannot accept |
 | See the names and addresses of a company's administrators | Yes. Other members need break-glass access |
 | View platform totals: companies, users, storage, job health | Yes, without personal data |

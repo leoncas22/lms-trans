@@ -16,6 +16,7 @@ return [
         'two_factor.recovery_code_used' => 'Recovery code used',
         'two_factor.recovery_codes_regenerated' => 'New recovery codes created',
         'account.locked' => 'Account locked',
+        'account.lock_escalated' => 'Account lock changed to a security lock',
         'account.unlocked' => 'Account unlocked',
         'platform_role.granted' => 'Platform role granted',
         'membership.created' => 'Membership created',

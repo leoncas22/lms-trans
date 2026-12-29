@@ -13,11 +13,13 @@ use App\Models\Scopes\CompanyScope;
 use App\Models\User;
 use App\Notifications\Platform\AdministratorLockedNotice;
 use App\Queries\Organization\ActiveCompanyAdmins;
+use App\Queries\Platform\AccountLocks;
 use App\Support\Audit\AuditLogger;
 use App\Support\Tenancy\CompanyLock;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 final class ChangeAccountStatus
@@ -30,6 +32,7 @@ final class ChangeAccountStatus
         private RevokeSessions $revokeSessions,
         private RevokeInvitation $revokeInvitation,
         private ActiveCompanyAdmins $activeAdmins,
+        private AccountLocks $accountLocks,
         private CompanyLock $lock,
         private AuditLogger $audit,
     ) {}
@@ -58,8 +61,7 @@ final class ChangeAccountStatus
             throw ValidationException::withMessages(['reason' => __('validation.required', ['attribute' => __('platform.accounts.reason')])]);
         }
 
-        $companyIds = CompanyMembership::query()->withoutGlobalScope(CompanyScope::class)->where('user_id', $account->id)->pluck('company_id')->all();
-        $companyIds = array_values(array_unique([...$companyIds, ...$this->revokeInvitation->companiesWithOpenInvitationsOf($account)]));
+        $companyIds = $this->companiesToLock($account);
 
         DB::transaction(function () use ($account, $actor, $type, $reason, $confirmedCompanies, $companyIds) {
             $this->lock->companies($companyIds);
@@ -82,10 +84,54 @@ final class ChangeAccountStatus
                 $account->forceFill(['password_reset_required_at' => now()]);
             }
 
-            $account->forceFill(['status' => UserStatus::Locked, 'remember_token' => null])->save();
-            $this->deleteResetLinks($account);
-            $this->revokeSessions->handle($account, actor: $actor);
+            $this->shutOut($account, $actor);
             $this->recordLock($account, $actor, $type, $reason, $affected, $revoked);
+        });
+    }
+
+    /**
+     * Turns an administrative lock into a security lock. The account stays locked throughout, so the old password
+     * works at no moment in between. There is no way back: nothing here or elsewhere makes a lock weaker.
+     *
+     * The type is read under the lock on the account. An unlock or a second escalation at the same moment waits,
+     * and whichever comes second sees what the first one did.
+     *
+     * @throws ValidationException
+     */
+    public function escalate(User $account, User $actor, string $reason): void
+    {
+        $reason = trim($reason);
+        Validator::make(['reason' => $reason], [
+            'reason' => ['required', 'min:'.self::MIN_REASON, 'max:'.self::MAX_REASON],
+        ], attributes: ['reason' => __('platform.accounts.reason')])->validate();
+
+        $companyIds = $this->companiesToLock($account);
+
+        DB::transaction(function () use ($account, $actor, $reason, $companyIds) {
+            $this->lock->companies($companyIds);
+            [$account, $actor] = $this->lockedAccounts($account, $actor);
+            Gate::forUser($actor)->authorize('escalateLock', $account);
+
+            $type = $this->accountLocks->typeOf($account);
+
+            if ($type === LockType::Security) {
+                throw ValidationException::withMessages(['lock' => __('platform.accounts.already_security')]);
+            }
+
+            $revoked = $this->revokeInvitation->allSentBy($account, $companyIds, $actor);
+
+            if ($revoked === null) {
+                throw ValidationException::withMessages(['lock' => __('platform.accounts.escalate_retry')]);
+            }
+
+            $account->forceFill(['password_reset_required_at' => now()]);
+            $this->shutOut($account, $actor);
+            $this->audit->record(AuditEvent::AccountLockEscalated, $actor, subject: $account, changes: [
+                'reason' => $reason,
+                'type' => ['before' => $type?->value, 'after' => LockType::Security->value],
+                'invitations_revoked' => $revoked,
+                'password_reset_required' => true,
+            ]);
         });
     }
 
@@ -102,6 +148,26 @@ final class ChangeAccountStatus
             $account->forceFill(['status' => UserStatus::Active])->save();
             $this->audit->record(AuditEvent::AccountUnlocked, $actor, subject: $account, changes: $account->canSignIn() ? [] : ['password_reset_required' => true]);
         });
+    }
+
+    /**
+     * The companies the person belongs to and those of their open invitations. Read before the transaction, so
+     * that everything read after the locks is current.
+     *
+     * @return list<int>
+     */
+    private function companiesToLock(User $account): array
+    {
+        $companyIds = CompanyMembership::query()->withoutGlobalScope(CompanyScope::class)->where('user_id', $account->id)->pluck('company_id')->all();
+
+        return array_values(array_unique([...$companyIds, ...$this->revokeInvitation->companiesWithOpenInvitationsOf($account)]));
+    }
+
+    private function shutOut(User $account, User $actor): void
+    {
+        $account->forceFill(['status' => UserStatus::Locked, 'remember_token' => null])->save();
+        $this->deleteResetLinks($account);
+        $this->revokeSessions->handle($account, actor: $actor);
     }
 
     private function deleteResetLinks(User $account): void

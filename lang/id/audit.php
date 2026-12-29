@@ -16,6 +16,7 @@ return [
         'two_factor.recovery_code_used' => 'Kode pemulihan dipakai',
         'two_factor.recovery_codes_regenerated' => 'Kode pemulihan baru dibuat',
         'account.locked' => 'Akun dikunci',
+        'account.lock_escalated' => 'Penguncian akun diubah menjadi penguncian keamanan',
         'account.unlocked' => 'Kunci akun dibuka',
         'platform_role.granted' => 'Peran platform diberikan',
         'membership.created' => 'Keanggotaan dibuat',

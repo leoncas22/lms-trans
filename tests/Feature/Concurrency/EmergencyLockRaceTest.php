@@ -214,4 +214,119 @@ class EmergencyLockRaceTest extends TestCase
         $this->assertNotNull($account->password_reset_required_at);
         $this->assertTrue(Hash::check('password', $account->password));
     }
+
+    private function lockAdministratively(): void
+    {
+        $this->addSecondAdministrator();
+        $this->lockAccount(LockType::Administrative, isEmergency: false);
+    }
+
+    private function escalate(): void
+    {
+        app(ChangeAccountStatus::class)->escalate($this->admin->user, $this->superAdmin, 'Suspected theft.');
+    }
+
+    private function escalations(): int
+    {
+        return DB::table('audit_logs')->where('event', 'account.lock_escalated')->count();
+    }
+
+    public function test_an_invitation_accepted_before_an_escalation_stays_accepted(): void
+    {
+        $this->lockAdministratively();
+        $invitation = $this->invitationElsewhere($invited = $this->user());
+
+        DB::beginTransaction();
+        app(AcceptInvitation::class)->withAccount($invitation, $invited);
+        $worker = $this->startWorker('escalate', $this->admin->user_id, $this->superAdmin->id);
+        $this->assertWaits($worker);
+        DB::commit();
+
+        $this->assertSame('done', $this->resultOf($worker));
+        $this->assertNotNull($invitation->fresh()->accepted_at);
+        $this->assertNull($invitation->fresh()->revoked_at);
+        $this->assertDatabaseHas('company_memberships', ['company_id' => $invitation->company_id, 'user_id' => $invited->id, 'status' => 'ACTIVE']);
+    }
+
+    public function test_an_invitation_revoked_by_an_escalation_cannot_be_accepted(): void
+    {
+        $this->lockAdministratively();
+        $invitation = $this->invitationElsewhere($invited = $this->user());
+
+        DB::beginTransaction();
+        $this->escalate();
+        $worker = $this->startWorker('accept', $invitation->id, $invited->id);
+        $this->assertWaits($worker);
+        DB::commit();
+
+        $this->assertSame('refused', $this->resultOf($worker));
+        $this->assertNull($invitation->fresh()->accepted_at);
+        $this->assertDatabaseMissing('company_memberships', ['company_id' => $invitation->company_id, 'user_id' => $invited->id]);
+    }
+
+    /** The unlock may go through afterwards, but the old password no longer opens the account. */
+    public function test_an_unlock_waits_for_an_escalation_and_leaves_the_requirement(): void
+    {
+        $this->lockAdministratively();
+
+        DB::beginTransaction();
+        $this->escalate();
+        $worker = $this->startWorker('unlock', $this->admin->user_id, $this->superAdmin->id);
+        $this->assertWaits($worker);
+        DB::commit();
+
+        $this->assertSame('done', $this->resultOf($worker));
+        $account = $this->admin->user->fresh();
+        $this->assertTrue($account->isActive());
+        $this->assertFalse($account->canSignIn());
+        $this->assertSame(1, DB::table('audit_logs')->where('event', 'account.unlocked')->where('changes->password_reset_required', true)->count());
+    }
+
+    public function test_an_escalation_that_meets_an_unlock_is_refused(): void
+    {
+        $this->lockAdministratively();
+        $invitation = $this->invitationElsewhere($this->user());
+
+        DB::beginTransaction();
+        app(ChangeAccountStatus::class)->unlock($this->admin->user, $this->superAdmin);
+        $worker = $this->startWorker('escalate', $this->admin->user_id, $this->superAdmin->id);
+        $this->assertWaits($worker);
+        DB::commit();
+
+        $this->assertSame('refused', $this->resultOf($worker));
+        $this->assertSame(0, $this->escalations());
+        $this->assertNull($invitation->fresh()->revoked_at);
+        $this->assertNull($this->admin->user->fresh()->password_reset_required_at);
+    }
+
+    public function test_only_one_of_two_escalations_succeeds(): void
+    {
+        $this->lockAdministratively();
+
+        DB::beginTransaction();
+        $this->escalate();
+        $worker = $this->startWorker('escalate', $this->admin->user_id, $this->superAdmin->id);
+        $this->assertWaits($worker);
+        DB::commit();
+
+        $this->assertSame('refused', $this->resultOf($worker));
+        $this->assertSame(1, $this->escalations());
+    }
+
+    public function test_a_reset_during_an_escalation_gives_no_access(): void
+    {
+        $this->lockAdministratively();
+
+        DB::beginTransaction();
+        $this->escalate();
+        $worker = $this->startWorker('reset-password', $this->admin->user_id, $this->admin->user_id);
+        $this->assertWaits($worker);
+        DB::commit();
+
+        $this->assertSame('refused', $this->resultOf($worker));
+        $account = $this->admin->user->fresh();
+        $this->assertSame(UserStatus::Locked, $account->status);
+        $this->assertNotNull($account->password_reset_required_at);
+        $this->assertTrue(Hash::check('password', $account->password));
+    }
 }

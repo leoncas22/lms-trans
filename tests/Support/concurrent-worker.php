@@ -59,6 +59,8 @@ $run = match ($action) {
 
         return fn () => app(ChangeAccountStatus::class)->lock($account, $actor, $type, 'Suspected theft.', $affected);
     })(User::query()->findOrFail($subjectId)),
+    'escalate' => (fn (User $account) => fn () => app(ChangeAccountStatus::class)->escalate($account, $actor, 'Suspected theft.'))(User::query()->findOrFail($subjectId)),
+    'unlock' => (fn (User $account) => fn () => app(ChangeAccountStatus::class)->unlock($account, $actor))(User::query()->findOrFail($subjectId)),
     'reset-password' => (fn (User $account) => fn () => app(ResetUserPassword::class)->reset($account, ['password' => 'correct horse battery', 'password_confirmation' => 'correct horse battery']))(User::query()->findOrFail($subjectId)),
     'accept' => (fn (Invitation $invitation) => fn () => app(AcceptInvitation::class)->withAccount($invitation, $actor))($companyRecord(Invitation::class)),
     'invite' => (fn (Company $company) => fn () => app(CreateInvitation::class)->handle($company, $actor, 'race-new@example.com', [CompanyRole::Employee]))(Company::query()->findOrFail($subjectId)),

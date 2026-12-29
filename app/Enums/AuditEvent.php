@@ -17,6 +17,7 @@ enum AuditEvent: string
     case RecoveryCodeUsed = 'two_factor.recovery_code_used';
     case RecoveryCodesRegenerated = 'two_factor.recovery_codes_regenerated';
     case AccountLocked = 'account.locked';
+    case AccountLockEscalated = 'account.lock_escalated';
     case AccountUnlocked = 'account.unlocked';
     case AccountCreated = 'account.created';
     case ProfileUpdated = 'account.profile_updated';

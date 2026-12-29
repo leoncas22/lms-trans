@@ -12,6 +12,12 @@ final class UserPolicy
         return $user->canSignIn() && $user->isSuperAdmin() && $user->id !== $account->id && $account->isActive();
     }
 
+    /** Only from administrative to security, which the action checks while it holds the account. */
+    public function escalateLock(User $user, User $account): bool
+    {
+        return $user->canSignIn() && $user->isSuperAdmin() && $user->id !== $account->id && ! $account->isActive();
+    }
+
     public function unlock(User $user, User $account): bool
     {
         return $user->canSignIn() && $user->isSuperAdmin() && ! $account->isActive();

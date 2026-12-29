@@ -311,6 +311,7 @@ Brings most of Phase 2 forward. Committed on `feature/phase-1-foundation`, not m
 | Tests with two connections for simultaneous changes | Built |
 | Emergency lock of a last administrator, with reason, warning, notice and recovery (Decision 14) | Built. No migration |
 | Lock types. After a security lock: invitations revoked, password reset required (Decision 15) | Built. One migration, on both local databases |
+| Changing an administrative lock into a security lock (Decision 15) | Built. No migration |
 | CSV import (ORG-7), platform audit page | Open |
 
 ### Phase 2: Companies and people

@@ -262,7 +262,7 @@ The Phase 1B request left these points open. Each can be changed.
 
 ## Decision 15: A security lock cancels invitations and requires a new password
 
-**Decision:** Every account lock has an explicit type, `SECURITY` or `ADMINISTRATIVE`. A security lock also revokes every open invitation the account sent, and the account needs a password reset after it is unlocked. An administrative lock does neither. The owner approved this on 2026-12-29, first for emergency locks only and later the same day for all security locks.
+**Decision:** Every account lock has an explicit type, `SECURITY` or `ADMINISTRATIVE`. A security lock also revokes every open invitation the account sent, and the account needs a password reset after it is unlocked. An administrative lock does neither. The owner approved this on 2026-12-29, first for emergency locks only, then for all security locks, and then with the change from an administrative to a security lock.
 
 **The two types**
 
@@ -284,11 +284,20 @@ The Phase 1B request left these points open. Each can be changed.
 - The new password must differ from the old one. A reset does not sign anyone in.
 - The unlock entry records that a reset is required. The reset has its own entry.
 
+**Changing an administrative lock into a security lock**
+
+- A super admin can do this only while the account is locked, with a reason of at least 10 characters. The account is never unlocked on the way.
+- It does everything a security lock does: open invitations are revoked, a password reset is required, and sessions and reset links end once more. Accepted invitations, memberships and two-factor sign-in stay.
+- It goes one way only. No action turns a security lock into an administrative one, and an emergency lock is a security lock from the start.
+- Its own audit entry holds the actor, the reason, the type before and after, the number of revoked invitations and the required reset. Each revoked invitation has an entry in its own company.
+- It locks the companies, then the accounts, in the same order as every other action. If an unlock comes first, the change is refused. If the change comes first, the unlock can still go through, but the old password no longer works.
+
 **Choices made while building it**
 
 | Choice | Reason |
 | --- | --- |
 | Type and classification are separate values | The type is the super admin's judgement. The classification follows from the companies affected |
+| The current type is read from the audit log, under the lock on the account | Those entries cannot be changed, so no second copy can disagree with them. A lock from before the types counts as unknown and can be changed into a security lock |
 | The requirement is set by the lock, not by the unlock | It cannot be forgotten, and a later administrative lock does not lift it |
 | Until the reset, the person does not count as an active administrator | They cannot act for the company yet, so it still needs someone |
 | The lock also holds the companies of the open invitations | An invitation that is being accepted at that moment ends up either accepted or revoked |
@@ -298,6 +307,6 @@ The Phase 1B request left these points open. Each can be changed.
 **Limits**
 
 - Whoever controls the person's mailbox can request the reset link too. If the mailbox may be stolen as well, keep the account locked until it is safe. Two-factor sign-in still protects administrators.
-- The type of an existing lock cannot be changed. If an administrative lock turns out to be a security matter, keep the account locked: unlocking it to lock it again would let the old password work in between.
+- An account that was already unlocked after an administrative lock has to be locked again as a security lock. The old password works until then.
 
 **Replaces:** nothing. It adds to Decision 14.

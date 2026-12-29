@@ -13,6 +13,10 @@
             <x-ui.alert tone="success">{{ $message }}</x-ui.alert>
         @endif
 
+        @error('lock')
+            <x-ui.alert tone="danger">{{ $message }}</x-ui.alert>
+        @enderror
+
         @if ($account)
             <x-ui.card class="flex flex-col items-start gap-4">
                 <div class="flex flex-wrap items-center gap-3">
@@ -29,7 +33,12 @@
                         <x-ui.button variant="danger" wire:click="review" loading="review"><x-ui.icon name="lock" /> {{ __('platform.accounts.lock') }}</x-ui.button>
                     @endif
                 @elsecan('unlock', $account)
-                    <x-ui.button variant="secondary" wire:click="unlock" loading="unlock">{{ __('platform.accounts.unlock') }}</x-ui.button>
+                    <div class="flex flex-wrap gap-3">
+                        @if ($canEscalate && $step === null)
+                            <x-ui.button variant="danger" wire:click="reviewEscalation" loading="reviewEscalation"><x-ui.icon name="lock" /> {{ __('platform.accounts.escalate') }}</x-ui.button>
+                        @endif
+                        <x-ui.button variant="secondary" wire:click="unlock" loading="unlock">{{ __('platform.accounts.unlock') }}</x-ui.button>
+                    </div>
                 @else
                     <p>{{ __('platform.accounts.own_account') }}</p>
                 @endcan
@@ -37,7 +46,30 @@
         @endif
     </div>
 
-    @if ($account && $step !== null)
+    @if ($canEscalate && $step === 'escalate')
+        <x-ui.card class="flex flex-col gap-5" wire:key="escalate">
+            <div>
+                <h2 id="escalate-step" tabindex="-1" x-init="$el.focus()" class="text-xl leading-7 font-semibold">{{ __('platform.accounts.escalate_title', ['name' => $account->name]) }}</h2>
+                <p class="mt-1 max-w-[70ch] text-ink-muted">{{ __('platform.accounts.escalate_effect') }}</p>
+            </div>
+            <p class="max-w-[70ch]">{{ __('platform.accounts.type_effects')['SECURITY'] }}</p>
+            <form wire:submit="escalate" class="flex max-w-2xl flex-col gap-5">
+                <x-ui.textarea name="reason" wire:model="reason" maxlength="1000" :label="__('platform.accounts.escalate_reason')" :hint="__('platform.accounts.reason_hint')" />
+                <div class="flex flex-col gap-1">
+                    <label class="flex min-h-11 items-center gap-3"><input id="acknowledged" type="checkbox" wire:model="acknowledged" @error('acknowledged') aria-invalid="true" aria-describedby="acknowledged-error" @enderror class="size-5 shrink-0 accent-primary" /> {{ __('platform.accounts.escalate_acknowledge') }}</label>
+                    @error('acknowledged')
+                        <p id="acknowledged-error" class="text-sm font-medium text-danger-ink">{{ $message }}</p>
+                    @enderror
+                </div>
+                <div class="flex flex-wrap gap-3">
+                    <x-ui.button type="submit" variant="danger" loading="escalate"><x-ui.icon name="lock" /> {{ __('platform.accounts.escalate_now') }}</x-ui.button>
+                    <x-ui.button variant="secondary" wire:click="cancel">{{ __('common.cancel') }}</x-ui.button>
+                </div>
+            </form>
+        </x-ui.card>
+    @endif
+
+    @if ($account && in_array($step, ['reason', 'confirm'], true))
         <x-ui.card class="flex flex-col gap-5" wire:key="lock-{{ $step }}">
             <div>
                 <h2 id="lock-step" tabindex="-1" x-init="$el.focus()" class="text-xl leading-7 font-semibold">{{ $step === 'reason' ? __('platform.accounts.lock_title', ['name' => $account->name]) : __('platform.accounts.final_title', ['name' => $account->name]) }}</h2>
@@ -117,6 +149,17 @@
                     <x-ui.detail :label="__('platform.accounts.reason')"><span class="break-words whitespace-pre-line">{{ $lastLock->changes['reason'] }}</span></x-ui.detail>
                 @endif
             </dl>
+            @if ($escalation)
+                <div class="flex flex-col gap-4 border-t border-line pt-5">
+                    <h3 class="font-semibold">{{ __('platform.accounts.escalation') }}</h3>
+                    <dl class="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+                        <x-ui.detail :label="__('audit.columns.time')"><x-ui.time :value="$escalation->created_at" /></x-ui.detail>
+                        <x-ui.detail :label="__('audit.columns.actor')">{{ $escalation->actor?->name ?? __('audit.system') }}</x-ui.detail>
+                        <x-ui.detail :label="__('platform.accounts.escalate_reason')"><span class="break-words whitespace-pre-line">{{ $escalation->changes['reason'] }}</span></x-ui.detail>
+                        <x-ui.detail :label="__('platform.accounts.invitations_revoked')">{{ $escalation->changes['invitations_revoked'] }}</x-ui.detail>
+                    </dl>
+                </div>
+            @endif
             @if ($companies->isNotEmpty())
                 <div>
                     <h3 class="font-semibold">{{ __('platform.accounts.affected') }}</h3>
