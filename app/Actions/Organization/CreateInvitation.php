@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Notifications\Organization\InvitationLink;
 use App\Support\Audit\AuditLogger;
 use App\Support\Tenancy\CompanyLock;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -34,6 +35,7 @@ final class CreateInvitation
      * @param  list<CompanyRole>  $roles
      * @param  array{display_name?: ?string, employee_number?: ?string, department_id?: ?int, position_id?: ?int}  $employment
      *
+     * @throws AuthorizationException
      * @throws ValidationException
      */
     public function handle(Company $company, User $actor, string $email, array $roles, int $validDays = Invitation::MAX_VALID_DAYS, array $employment = []): Invitation
@@ -50,6 +52,12 @@ final class CreateInvitation
 
         return DB::transaction(function () use ($company, $actor, $email, $roles, $validDays, $employment) {
             $company = $this->lock->company($company->id);
+
+            // An emergency lock revokes the invitations of the account. None may be added after that.
+            if (! User::query()->findOrFail($actor->id)->canSignIn()) {
+                throw new AuthorizationException;
+            }
+
             $this->ensureInvitable($company, $actor, $email, $roles);
             $this->ensurePlacementIsActive->handle($employment);
 

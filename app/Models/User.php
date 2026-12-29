@@ -59,6 +59,7 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'status' => UserStatus::class,
+            'password_reset_required_at' => 'datetime',
             'last_login_at' => 'datetime',
             'two_factor_confirmed_at' => 'datetime',
         ];
@@ -75,6 +76,12 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
     public function isActive(): bool
     {
         return $this->status === UserStatus::Active;
+    }
+
+    /** After an emergency lock, unlocking alone is not enough: the owner must also have set a new password. */
+    public function canSignIn(): bool
+    {
+        return $this->isActive() && $this->password_reset_required_at === null;
     }
 
     /** Platform rights only. It says nothing about any company. */

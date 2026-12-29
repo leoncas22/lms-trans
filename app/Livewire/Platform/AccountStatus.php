@@ -124,7 +124,7 @@ class AccountStatus extends Component
     public function unlock(ChangeAccountStatus $change): void
     {
         $change->unlock($this->account(), Auth::user());
-        $this->message = __('platform.accounts.unlocked');
+        $this->message = $this->account()->canSignIn() ? __('platform.accounts.unlocked') : __('platform.accounts.unlocked_reset');
     }
 
     public function render(ActiveCompanyAdmins $activeAdmins): View

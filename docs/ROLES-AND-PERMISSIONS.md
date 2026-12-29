@@ -259,7 +259,7 @@ final class CourseVersionPolicy
 - Every Livewire action authorizes again. Mounting a component is not authorization for its actions.
 - Return 404 for another company's record, and 403 for a record in the active company that the roles may not use.
 - List queries apply the same limits as the policies.
-- The last active company admin cannot be suspended or lose the role. The action locks the company row while it checks. Locking the account is the one exception: a super admin may do it in an emergency, after a warning that names the companies ([Decision 14](DECISION-LOG.md#decision-14-a-super-admin-may-lock-the-last-administrator-of-a-company)). `UserPolicy::lock` still refuses one's own account.
+- The last active company admin cannot be suspended or lose the role. The action locks the company row while it checks. Locking the account is the one exception: a super admin may do it in an emergency, after a warning that names the companies ([Decision 14](DECISION-LOG.md#decision-14-a-super-admin-may-lock-the-last-administrator-of-a-company)). `UserPolicy::lock` still refuses one's own account. Such a lock also revokes the invitations the person sent, and they count as an administrator again only after a password reset ([Decision 15](DECISION-LOG.md#decision-15-an-emergency-lock-cancels-invitations-and-requires-a-new-password)).
 
 ### Route groups
 

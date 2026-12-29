@@ -20,6 +20,9 @@
                 </div>
                 <p class="break-all text-ink-muted">{{ $account->email }}</p>
                 <p class="text-ink-muted">{{ __('platform.accounts.last_login') }}: <x-ui.time :value="$account->last_login_at" /></p>
+                @if ($account->isActive() && ! $account->canSignIn())
+                    <x-ui.badge tone="warning">{{ __('platform.accounts.reset_required') }}</x-ui.badge>
+                @endif
                 @can('lock', $account)
                     @if ($step === null)
                         <x-ui.button variant="danger" wire:click="review" loading="review"><x-ui.icon name="lock" /> {{ __('platform.accounts.lock') }}</x-ui.button>
@@ -60,6 +63,7 @@
                         @endforeach
                     </ul>
                     <p class="mt-2">{{ __('platform.accounts.affected_next') }}</p>
+                    <p class="mt-2">{{ __('platform.accounts.emergency_effect') }}</p>
                 </x-ui.alert>
                 @include('partials.mail-notice')
             @endif

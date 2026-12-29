@@ -40,6 +40,7 @@ return [
     ],
 
     'reset' => [
+        'not_the_old_one' => 'Pilih kata sandi yang belum pernah dipakai untuk akun ini.',
         'title' => 'Buat kata sandi baru',
         'intro' => 'Setelah kata sandi diganti, Anda akan keluar dari semua perangkat.',
         'submit' => 'Simpan kata sandi',

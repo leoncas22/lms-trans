@@ -57,6 +57,9 @@ return [
         'unlock' => 'Buka kunci akun',
         'locked' => 'Akun telah dikunci dan semua sesinya diakhiri.',
         'unlocked' => 'Akun dapat digunakan lagi.',
+        'unlocked_reset' => 'Kunci akun telah dibuka, tetapi kata sandi lama tidak berlaku lagi. Minta orang ini memilih “Lupa kata sandi?” di halaman masuk.',
+        'reset_required' => 'Perlu kata sandi baru',
+        'emergency_effect' => 'Undangan yang dikirim orang ini dan belum diterima akan dibatalkan di semua perusahaan. Setelah kunci dibuka, orang ini harus membuat kata sandi baru melalui tautan reset.',
         'own_account' => 'Anda tidak dapat mengunci akun sendiri.',
     ],
 

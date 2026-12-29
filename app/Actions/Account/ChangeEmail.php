@@ -38,7 +38,8 @@ final class ChangeEmail
         return DB::transaction(function () use ($user, $hash, $currentSession) {
             $locked = User::query()->lockForUpdate()->findOrFail($user->id);
 
-            if ($locked->pending_email === null
+            if (! $locked->canSignIn()
+                || $locked->pending_email === null
                 || ! hash_equals(ConfirmNewEmail::hashFor($locked), $hash)
                 || User::query()->where('email', $locked->pending_email)->whereKeyNot($locked->id)->exists()) {
                 return false;

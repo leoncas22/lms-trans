@@ -259,3 +259,29 @@ The Phase 1B request left these points open. Each can be changed.
 | Suspending the last administrator or taking the role away is still refused | Decision 14 is about stolen accounts, and locking covers that case |
 
 **Replaces:** nothing. It limits the rule that a company keeps an active administrator to suspension and role changes.
+
+## Decision 15: An emergency lock cancels invitations and requires a new password
+
+**Decision:** A lock classified `EMERGENCY` in Decision 14 also revokes every open invitation the account sent, and the account needs a password reset after it is unlocked. The owner approved this on 2026-12-29.
+
+**Rules**
+
+- Invitations are revoked in all companies, including expired ones that could be sent again. Accepted invitations and existing memberships stay.
+- Each revocation has its own audit entry in the invitation's company. It names no other company and no reason.
+- After unlocking, the old password is refused like a wrong one. The way back is the normal reset link, sent to the account's address when the person asks for it. No password is generated or sent.
+- The new password must differ from the old one. Two-factor sign-in stays as it was, and a reset does not sign anyone in.
+- The unlock entry in the platform audit log records that a reset is required. The reset has its own entry.
+
+**Choices made while building it**
+
+| Choice | Reason |
+| --- | --- |
+| A `STANDARD` lock does neither | The approval is about emergency locks. A lock is `EMERGENCY` only when a company loses its last active administrator |
+| The requirement is set by the lock, not by the unlock | It cannot be forgotten, and a second lock does not lift it |
+| Until the reset, the person does not count as an active administrator | They cannot act for the company yet, so it still needs someone |
+| The lock also holds the companies of the open invitations | An invitation that is being accepted at that moment ends up either accepted or revoked |
+| Rolling the migration back locks accounts that still need a reset | Without the column the old password would work again |
+
+**Limits:** whoever controls the person's mailbox can request the reset link too. If the mailbox may be stolen as well, keep the account locked until it is safe. Two-factor sign-in still protects administrators.
+
+**Replaces:** nothing. It adds to Decision 14.

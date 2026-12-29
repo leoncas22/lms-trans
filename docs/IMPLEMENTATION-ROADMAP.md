@@ -296,7 +296,7 @@ No package is proposed for roles and permissions, tenancy, translations, audit l
 
 #### Phase 1B: Companies and user administration
 
-Brings most of Phase 2 forward. Committed locally on `feature/phase-1-foundation`. Migrated on both local databases on 2026-12-29.
+Brings most of Phase 2 forward. Committed on `feature/phase-1-foundation`, not merged into `main`. Migrated on both local databases on 2026-12-29.
 
 | Part | State |
 | --- | --- |
@@ -310,6 +310,7 @@ Brings most of Phase 2 forward. Committed locally on `feature/phase-1-foundation
 | Ending a membership from a screen (ORG-6) | Open. Suspending has the same effect on access |
 | Tests with two connections for simultaneous changes | Built |
 | Emergency lock of a last administrator, with reason, warning, notice and recovery (Decision 14) | Built. No migration |
+| After an emergency lock: invitations revoked, password reset required (Decision 15) | Built. One migration, on both local databases |
 | CSV import (ORG-7), platform audit page | Open |
 
 ### Phase 2: Companies and people

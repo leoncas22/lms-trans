@@ -51,7 +51,7 @@ If code and a document disagree, say so and fix one of them in the same change.
 11. **Livewire updates skip page middleware** unless it is registered as persistent. Account, company and language checks must be. `Livewire::test()` does not cover this, so test the real update address.
 12. **Tests may only touch `lms_laravel_test`,** with the account `lms_test`. Development uses `lms_laravel`. Never use production credentials outside the server. Never weaken the test database guard, and never run `migrate:fresh`, `migrate:refresh`, `migrate:reset` or `db:wipe` on another database.
 
-13. **A company keeps an active administrator** through suspensions and role changes. Lock the company row with `CompanyLock` before reading. The only exception is a super admin's emergency account lock (Decision 14): it needs a reason and a confirmed list of affected companies, and no company's audit entry or notice may name another company.
+13. **A company keeps an active administrator** through suspensions and role changes. Lock the company row with `CompanyLock` before reading. The only exception is a super admin's emergency account lock (Decisions 14 and 15): it needs a reason and a confirmed list of affected companies, and no company's audit entry or notice may name another company.
 
 ## This repository is public
 

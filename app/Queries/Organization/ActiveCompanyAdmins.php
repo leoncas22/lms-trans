@@ -65,7 +65,7 @@ final class ActiveCompanyAdmins
             ->whereIn('company_id', $companyIds)
             ->where('status', MembershipStatus::Active)
             ->where(fn (Builder $query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
-            ->whereHas('user', fn (Builder $user) => $user->where('status', UserStatus::Active))
+            ->whereHas('user', fn (Builder $user) => $user->where('status', UserStatus::Active)->whereNull('password_reset_required_at'))
             ->whereHas('roles', fn (Builder $roles) => $roles->withoutGlobalScope(CompanyScope::class)->where('role', CompanyRole::CompanyAdmin));
     }
 }

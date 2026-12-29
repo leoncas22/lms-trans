@@ -248,7 +248,7 @@ class EmergencyAccountLockTest extends TestCase
         $rows = fn () => [
             DB::table('company_memberships')->where('user_id', $admin->user_id)->get()->toArray(),
             DB::table('company_membership_roles')->where('company_membership_id', $admin->id)->orderBy('id')->get()->toArray(),
-            array_diff_key($admin->user->fresh()->getAttributes(), array_flip(['status', 'remember_token', 'updated_at'])),
+            array_diff_key($admin->user->fresh()->getAttributes(), array_flip(['status', 'password_reset_required_at', 'remember_token', 'updated_at'])),
         ];
         $before = $rows();
 

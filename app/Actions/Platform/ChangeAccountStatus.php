@@ -3,6 +3,7 @@
 namespace App\Actions\Platform;
 
 use App\Actions\Account\RevokeSessions;
+use App\Actions\Organization\RevokeInvitation;
 use App\Enums\AuditEvent;
 use App\Enums\LockClassification;
 use App\Enums\UserStatus;
@@ -26,6 +27,7 @@ final class ChangeAccountStatus
 
     public function __construct(
         private RevokeSessions $revokeSessions,
+        private RevokeInvitation $revokeInvitation,
         private ActiveCompanyAdmins $activeAdmins,
         private CompanyLock $lock,
         private AuditLogger $audit,
@@ -37,6 +39,9 @@ final class ChangeAccountStatus
      *
      * The companies are locked first, so nobody removes another administrator there while still counting on
      * this one, and the list is worked out again under those locks.
+     *
+     * An emergency lock also revokes the open invitations the account sent and asks for a new password after
+     * unlocking. Accepting an invitation locks its company too, so each one ends up either accepted or revoked.
      *
      * @param  list<string>  $confirmedCompanies  public identifiers of the companies named in the warning
      *
@@ -52,6 +57,7 @@ final class ChangeAccountStatus
         }
 
         $companyIds = CompanyMembership::query()->withoutGlobalScope(CompanyScope::class)->where('user_id', $account->id)->pluck('company_id')->all();
+        $companyIds = array_values(array_unique([...$companyIds, ...$this->revokeInvitation->companiesWithOpenInvitationsOf($account)]));
 
         DB::transaction(function () use ($account, $actor, $reason, $confirmedCompanies, $companyIds) {
             $this->lock->companies($companyIds);
@@ -61,24 +67,39 @@ final class ChangeAccountStatus
             $affected = $this->activeAdmins->soleMembershipsOf($account);
             $this->ensureConfirmed($affected, $confirmedCompanies);
 
+            if ($affected->isNotEmpty()) {
+                if (! $this->revokeInvitation->allSentBy($account, $companyIds, $actor)) {
+                    throw new AffectedCompaniesChanged;
+                }
+
+                $account->forceFill(['password_reset_required_at' => now()]);
+            }
+
             $account->forceFill(['status' => UserStatus::Locked, 'remember_token' => null])->save();
-            DB::table(config('auth.passwords.users.table'))->where('email', $account->email)->delete();
+            $this->deleteResetLinks($account);
             $this->revokeSessions->handle($account, actor: $actor);
             $this->recordLock($account, $actor, $reason, $affected);
         });
     }
 
+    /** An emergency lock leaves the requirement of a new password in place. Only a completed reset ends it. */
     public function unlock(User $account, User $actor): void
     {
         DB::transaction(function () use ($account, $actor) {
             [$account, $actor] = $this->lockedAccounts($account, $actor);
             Gate::forUser($actor)->authorize('unlock', $account);
 
-            // A sign-in that was running during the lock may have stored its session afterwards.
+            // A request that was running during the lock may have stored a session or a reset link afterwards.
+            $this->deleteResetLinks($account);
             $this->revokeSessions->handle($account, actor: $actor);
             $account->forceFill(['status' => UserStatus::Active])->save();
-            $this->audit->record(AuditEvent::AccountUnlocked, $actor, subject: $account);
+            $this->audit->record(AuditEvent::AccountUnlocked, $actor, subject: $account, changes: $account->canSignIn() ? [] : ['password_reset_required' => true]);
         });
+    }
+
+    private function deleteResetLinks(User $account): void
+    {
+        DB::table(config('auth.passwords.users.table'))->where('email', $account->email)->delete();
     }
 
     /**

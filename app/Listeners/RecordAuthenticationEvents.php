@@ -62,7 +62,11 @@ final class RecordAuthenticationEvents
         $this->audit->record(
             AuditEvent::LoginFailed,
             subject: $user,
-            changes: $user !== null && ! $user->isActive() ? ['account' => 'locked'] : [],
+            changes: match (true) {
+                $user === null || $user->canSignIn() => [],
+                $user->isActive() => ['account' => 'password_reset_required'],
+                default => ['account' => 'locked'],
+            },
         );
     }
 

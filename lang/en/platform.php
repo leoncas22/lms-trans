@@ -57,6 +57,9 @@ return [
         'unlock' => 'Unlock account',
         'locked' => 'The account is locked and all its sessions have ended.',
         'unlocked' => 'The account can be used again.',
+        'unlocked_reset' => 'The account is unlocked, but the old password no longer works. Ask the person to choose “Forgot your password?” on the sign-in page.',
+        'reset_required' => 'New password required',
+        'emergency_effect' => 'Invitations this person sent that nobody has accepted are cancelled in every company. After unlocking, the person must set a new password through the reset link.',
         'own_account' => 'You cannot lock your own account.',
     ],
 

@@ -8,6 +8,7 @@ use App\Models\Scopes\CompanyScope;
 use App\Models\User;
 use App\Support\Audit\AuditLogger;
 use App\Support\Tenancy\CompanyLock;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -42,6 +43,45 @@ final class RevokeInvitation
             ->whereNull(['accepted_at', 'revoked_at'])
             ->get()
             ->each(fn (Invitation $invitation) => $this->revoke($invitation, $actor));
+    }
+
+    /**
+     * Every invitation the account sent that nobody has accepted, in all companies. Accepted ones and the
+     * memberships they led to stay. The caller holds the locks on the given companies.
+     *
+     * @param  list<int>  $lockedCompanyIds
+     * @return bool false, with nothing revoked, when an invitation belongs to a company that is not locked
+     */
+    public function allSentBy(User $account, array $lockedCompanyIds, User $actor): bool
+    {
+        $invitations = $this->openSentBy($account)->orderBy('id')->get();
+
+        if ($invitations->pluck('company_id')->diff($lockedCompanyIds)->isNotEmpty()) {
+            return false;
+        }
+
+        $invitations->each(fn (Invitation $invitation) => $this->revoke($invitation, $actor));
+
+        return true;
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function companiesWithOpenInvitationsOf(User $account): array
+    {
+        return $this->openSentBy($account)->distinct()->pluck('company_id')->all();
+    }
+
+    /**
+     * @return Builder<Invitation>
+     */
+    private function openSentBy(User $account): Builder
+    {
+        return Invitation::query()
+            ->withoutGlobalScope(CompanyScope::class)
+            ->where('invited_by', $account->id)
+            ->whereNull(['accepted_at', 'revoked_at']);
     }
 
     private function revoke(Invitation $invitation, User $actor): void

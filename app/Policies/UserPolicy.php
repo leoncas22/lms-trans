@@ -9,11 +9,11 @@ final class UserPolicy
 {
     public function lock(User $user, User $account): bool
     {
-        return $user->isActive() && $user->isSuperAdmin() && $user->id !== $account->id && $account->isActive();
+        return $user->canSignIn() && $user->isSuperAdmin() && $user->id !== $account->id && $account->isActive();
     }
 
     public function unlock(User $user, User $account): bool
     {
-        return $user->isActive() && $user->isSuperAdmin() && ! $account->isActive();
+        return $user->canSignIn() && $user->isSuperAdmin() && ! $account->isActive();
     }
 }

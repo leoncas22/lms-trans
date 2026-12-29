@@ -5,6 +5,7 @@
  * Prints the number of its connection, performs the action and prints how it ended.
  */
 
+use App\Actions\Account\ResetUserPassword;
 use App\Actions\Organization\AcceptInvitation;
 use App\Actions\Organization\ChangeCatalogStatus;
 use App\Actions\Organization\CreateInvitation;
@@ -22,17 +23,21 @@ use App\Models\Invitation;
 use App\Models\Position;
 use App\Models\Scopes\CompanyScope;
 use App\Models\User;
+use App\Queries\Organization\ActiveCompanyAdmins;
 use App\Support\Tenancy\CompanyContext;
 use App\Support\TestDatabaseGuard;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Tests\Concerns\FakeUncompromisedVerifier;
 
 require __DIR__.'/../../vendor/autoload.php';
 
 $app = require __DIR__.'/../../bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
+$app->instance(UncompromisedVerifier::class, new FakeUncompromisedVerifier);
 TestDatabaseGuard::assertSafe($app);
 TestDatabaseGuard::assertServer();
 
@@ -47,6 +52,12 @@ $run = match ($action) {
     'suspend' => (fn (CompanyMembership $member) => fn () => app(SuspendMembership::class)->handle($member, $actor))($companyRecord(CompanyMembership::class)),
     'revoke' => (fn (CompanyMembership $member) => fn () => app(RevokeCompanyAdmin::class)->handle($member, $actor))($companyRecord(CompanyMembership::class)),
     'lock-account' => (fn (User $account) => fn () => app(ChangeAccountStatus::class)->lock($account, $actor, 'Suspected theft.', []))(User::query()->findOrFail($subjectId)),
+    'emergency-lock' => (function (User $account) use ($actor) {
+        $affected = app(ActiveCompanyAdmins::class)->soleMembershipsOf($account)->map(fn (CompanyMembership $membership) => $membership->company->public_id)->all();
+
+        return fn () => app(ChangeAccountStatus::class)->lock($account, $actor, 'Suspected theft.', $affected);
+    })(User::query()->findOrFail($subjectId)),
+    'reset-password' => (fn (User $account) => fn () => app(ResetUserPassword::class)->reset($account, ['password' => 'correct horse battery', 'password_confirmation' => 'correct horse battery']))(User::query()->findOrFail($subjectId)),
     'accept' => (fn (Invitation $invitation) => fn () => app(AcceptInvitation::class)->withAccount($invitation, $actor))($companyRecord(Invitation::class)),
     'invite' => (fn (Company $company) => fn () => app(CreateInvitation::class)->handle($company, $actor, 'race-new@example.com', [CompanyRole::Employee]))(Company::query()->findOrFail($subjectId)),
     'archive', 'place', 'invite-into', 'add-position' => (function (Department $department) use ($action, $actor) {

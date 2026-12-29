@@ -40,6 +40,7 @@ return [
     ],
 
     'reset' => [
+        'not_the_old_one' => 'Choose a password you have not used for this account before.',
         'title' => 'Create a new password',
         'intro' => 'After the change, you will be signed out on all devices.',
         'submit' => 'Save password',
